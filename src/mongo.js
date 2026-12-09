@@ -1,23 +1,93 @@
 const mongoose = require('mongoose');
 
+// Fail fast when disconnected instead of buffering forever (UI hangs)
+try { mongoose.set('bufferCommands', false); } catch {}
+try { mongoose.set('bufferTimeoutMS', 0); } catch {}
+
 let connected = false;
 let Models = null;
 let listenersBound = false;
+let connecting = null;
+let lastUri = '';
+
+// Prevent Atlas blips from crashing the Node process (PoolClearedOnNetworkError)
+if (!process.__smbankMongoGuards) {
+  process.__smbankMongoGuards = true;
+  process.on('uncaughtException', (err) => {
+    const name = String(err && err.name || '');
+    const msg = String(err && err.message || '');
+    if (name.includes('Mongo') || msg.includes('PoolCleared') || msg.includes('MongoNetwork') || msg.includes('server monitor')) {
+      console.error('Mongo transient error (process kept alive):', name || msg);
+      connected = false;
+      return;
+    }
+    console.error('uncaughtException:', err);
+    process.exit(1);
+  });
+  process.on('unhandledRejection', (err) => {
+    const name = String(err && err.name || '');
+    const msg = String(err && err.message || '');
+    if (name.includes('Mongo') || msg.includes('PoolCleared') || msg.includes('MongoNetwork') || msg.includes('server monitor')) {
+      console.error('Mongo unhandled rejection (ignored):', name || msg);
+      connected = false;
+      return;
+    }
+    console.error('unhandledRejection:', err);
+  });
+}
 
 async function connect(uri) {
   if (!uri) return null;
+  lastUri = uri;
   if (!listenersBound) {
     listenersBound = true;
-    mongoose.connection.on('connected', () => { connected = true; });
-    mongoose.connection.on('disconnected', () => { connected = false; });
-    mongoose.connection.on('error', () => { connected = false; });
+    mongoose.connection.on('connected', () => { connected = true; console.log('mongodb connected'); });
+    mongoose.connection.on('disconnected', () => {
+      connected = false;
+      console.log('mongodb disconnected — will retry');
+    });
+    mongoose.connection.on('error', (err) => {
+      connected = false;
+      console.error('mongodb error:', err && err.message ? err.message : err);
+    });
+    mongoose.connection.on('reconnected', () => { connected = true; console.log('mongodb reconnected'); });
   }
   if (mongoose.connection.readyState === 1 && Models) {
     connected = true;
     return Models;
   }
-  await mongoose.connect(uri, { dbName: 'smbank' });
-  connected = true;
+  if (connecting) {
+    await connecting;
+    if (Models) return Models;
+  }
+  connecting = (async () => {
+    if (mongoose.connection.readyState !== 1) {
+      await mongoose.connect(uri, {
+        dbName: 'smbank',
+        serverSelectionTimeoutMS: 8000,
+        connectTimeoutMS: 8000,
+        socketTimeoutMS: 20000,
+        maxPoolSize: 10,
+        minPoolSize: 0,
+        heartbeatFrequencyMS: 10000,
+        retryWrites: true,
+        retryReads: true,
+        bufferCommands: false,
+      });
+    }
+    connected = true;
+  })();
+  try {
+    await connecting;
+  } finally {
+    connecting = null;
+  }
+
+  // Models already registered after first successful connect
+  if (Models) {
+    connected = true;
+    return Models;
+  }
 
   const { Schema, model } = mongoose;
   const Mixed = Schema.Types.Mixed;
@@ -101,6 +171,13 @@ async function connect(uri) {
         creditAccountNumber: String,
       }],
     },
+    // BoG / MFI controls (additive — safe defaults)
+    defaultFdRate: { type: Number, default: 0 },
+    withdrawalThresholdAlert: { type: Number, default: 5000 },
+    makerCheckerThreshold: { type: Number, default: 10000 },
+    liquidityMinimumRatio: { type: Number, default: 0.15 },
+    vaultCashBalance: { type: Number, default: 0 },
+    liquidBankBalance: { type: Number, default: 0 },
   }, { timestamps: true });
 
   const SuperBinSchema = new Schema({
@@ -232,8 +309,9 @@ async function connect(uri) {
     }],
   }, { timestamps: true });
 
+  // TTL on `ts` is managed in logRetention.js (30–90 day auto-expiry)
   const ActivitySchema = new Schema({
-    ts: { type: Date, index: true },
+    ts: { type: Date },
     actor: String,
     role: String,
     action: String,
@@ -247,7 +325,7 @@ async function connect(uri) {
   }, { timestamps: true });
   
   const ServerLogSchema = new Schema({
-    ts: { type: Date, index: true },
+    ts: { type: Date },
     level: String, // info | error
     method: String,
     path: String,
@@ -280,6 +358,56 @@ async function connect(uri) {
     originalId: String,
   }, { timestamps: true });
 
+  // Fixed Deposit product ledger (BoG maturity / liability tracking)
+  const FixedDepositSchema = new Schema({
+    id: { type: String, index: true },
+    accountNumber: { type: String, index: true },
+    customerName: String,
+    principal: Number,
+    rate: Number, // % per annum
+    termMonths: Number,
+    startDate: String, // YYYY-MM-DD
+    dueDate: String, // YYYY-MM-DD
+    expectedInterest: { type: Number, default: 0 },
+    maturityValue: { type: Number, default: 0 },
+    amountPaid: { type: Number, default: 0 },
+    liability: { type: Number, default: 0 }, // maturityValue - amountPaid while unclosed
+    status: String, // Pending | Active | Matured | Closed | Rejected
+    remarks: String,
+    initiatorName: String,
+    createdAt: String,
+    approvedAt: String,
+    approverName: String,
+    closedAt: String,
+    closedBy: String,
+    payouts: [{
+      id: String,
+      amount: Number,
+      status: String, // Pending | Approved | Rejected
+      initiatorName: String,
+      initiatedAt: String,
+      approvedAt: String,
+      approverName: String,
+      remarks: String,
+    }],
+  }, { timestamps: true });
+
+  // End-of-day teller / vault reconciliation (BoG liquidity)
+  const VaultDaySchema = new Schema({
+    id: { type: String, index: true },
+    dateKey: { type: String, unique: true, index: true }, // YYYY-MM-DD
+    openingCash: { type: Number, default: 0 },
+    closingCash: { type: Number, default: 0 },
+    bankBalance: { type: Number, default: 0 },
+    tellerName: String,
+    notes: String,
+    status: String, // Open | Reconciled
+    createdBy: String,
+    createdAt: String,
+    reconciledBy: String,
+    reconciledAt: String,
+  }, { timestamps: true });
+
   Models = {
     User: model('User', UserSchema),
     Config: model('Config', ConfigSchema),
@@ -295,6 +423,8 @@ async function connect(uri) {
     Asset: model('Asset', AssetSchema),
     Expense: model('Expense', ExpenseSchema),
     Notification: model('Notification', NotificationSchema),
+    FixedDeposit: model('FixedDeposit', FixedDepositSchema),
+    VaultDay: model('VaultDay', VaultDaySchema),
   };
   try {
     await Models.User.init(); // ensure indexes (unique on employeeNumber, username)
@@ -303,11 +433,32 @@ async function connect(uri) {
 }
 
 function isConnected() {
-  return connected && mongoose.connection.readyState === 1;
+  return connected && mongoose.connection.readyState === 1 && !!Models;
 }
 
 function getModels() {
   return Models;
 }
 
-module.exports = { connect, isConnected, getModels };
+async function ensureConnected(uri = lastUri || process.env.MONGODB_URI) {
+  if (isConnected()) return Models;
+  if (!uri) return null;
+  try {
+    return await connect(uri);
+  } catch (e) {
+    console.error('mongodb ensureConnected failed:', e && e.message ? e.message : e);
+    return null;
+  }
+}
+
+/** Background reconnect loop — keeps Atlas sessions alive after network blips */
+function startReconnectLoop(uri = lastUri || process.env.MONGODB_URI, intervalMs = 20000) {
+  if (!uri) return;
+  lastUri = uri;
+  setInterval(() => {
+    if (isConnected() || connecting) return;
+    ensureConnected(uri).catch(() => {});
+  }, intervalMs);
+}
+
+module.exports = { connect, isConnected, getModels, ensureConnected, startReconnectLoop };

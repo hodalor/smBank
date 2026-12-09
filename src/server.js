@@ -6,7 +6,8 @@ const dotenv = require('dotenv');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { connect, isConnected, getModels } = require('./mongo');
+const { connect, isConnected, getModels, ensureConnected, startReconnectLoop } = require('./mongo');
+const { runLogRetentionStartup, startLogRetentionSchedule, getRetentionDays } = require('./logRetention');
 const bcrypt = require('bcryptjs');
 let multer = null;
 let admin = null;
@@ -17,8 +18,21 @@ dotenv.config();
 
 const app = express();
 app.use(express.json({ limit: '2mb' }));
+function resolveCorsOrigin(origin, cb) {
+  const raw = String(process.env.CORS_ORIGIN || '').trim();
+  // Local/dev: allow common CRA hosts even if CORS_ORIGIN is incomplete
+  const localOk = !origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(String(origin || ''));
+  if (!raw || raw === '*') {
+    // With credentials, browsers reject '*'; echo the request origin when present
+    return cb(null, origin || true);
+  }
+  const allowed = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  if (!origin) return cb(null, true);
+  if (allowed.includes(origin) || localOk) return cb(null, origin);
+  return cb(null, false);
+}
 app.use(cors({
-  origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : '*',
+  origin: resolveCorsOrigin,
   credentials: true,
 }));
 
@@ -60,7 +74,7 @@ async function ensureMongoConnection() {
   if (isConnected()) return true;
   if (!process.env.MONGODB_URI) return false;
   try {
-    await connect(process.env.MONGODB_URI);
+    await ensureConnected(process.env.MONGODB_URI);
     return isConnected();
   } catch {
     return false;
@@ -180,6 +194,16 @@ function authOptional(req, _res, next) {
 // Attach auth parsing early
 app.use(authOptional);
 
+// If Atlas dropped, kick a background reconnect — never block the request (hangs kill the UI)
+app.use((req, res, next) => {
+  try {
+    if (process.env.MONGODB_URI && !isConnected() && req.path !== '/health') {
+      ensureMongoConnection().catch(() => {});
+    }
+  } catch {}
+  next();
+});
+
 app.use((req, res, next) => {
   try {
     if (req.path && req.path.startsWith('/server-logs')) return next();
@@ -228,11 +252,20 @@ app.use((req, res, next) => {
   next();
 });
 
-// Try MongoDB connection if available
+// Try MongoDB connection if available (retry — do not leave empty file-store as permanent mode)
 (async () => {
-  try {
-    if (process.env.MONGODB_URI) {
-      await connect(process.env.MONGODB_URI);
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    console.log('No MONGODB_URI — using file store');
+    return;
+  }
+  startReconnectLoop(uri);
+  let attempts = 0;
+  const maxAttempts = 5;
+  while (attempts < maxAttempts) {
+    attempts += 1;
+    try {
+      await connect(uri);
       console.log('connected to mongodb');
       try {
         const uname = String(process.env.SEED_SUPER_USERNAME || '').trim();
@@ -243,10 +276,31 @@ app.use((req, res, next) => {
       } catch (e) {
         console.log('super admin seed skipped:', e.message || String(e));
       }
+      try {
+        await runLogRetentionStartup(getModels(), {
+          clearFileStores: () => {
+            try {
+              activity = [];
+              writeJSON(ACTIVITY_FILE, activity);
+            } catch {}
+            try {
+              serverLogs = [];
+              writeJSON(SERVER_LOGS_FILE, serverLogs);
+            } catch {}
+          },
+        });
+        startLogRetentionSchedule(getModels);
+        console.log(`log retention active: ${getRetentionDays()} days`);
+      } catch (e) {
+        console.log('log retention setup skipped:', e && e.message ? e.message : e);
+      }
+      return;
+    } catch (e) {
+      console.log(`MongoDB connect attempt ${attempts}/${maxAttempts} failed:`, e && e.message ? e.message : e);
+      await new Promise((r) => setTimeout(r, 2000 * attempts));
     }
-  } catch (e) {
-    console.log('MongoDB connection failed, using file store');
   }
+  console.log('MongoDB still unreachable — temporary file store; reconnect loop active');
 })();
 
 // Seed users (file store fallback)
@@ -306,6 +360,13 @@ let config = readJSON(CONFIG_FILE, {
     approve: ['Super Admin', 'Admin'],
     pay: ['Super Admin', 'Admin', 'Account Manager'],
   },
+  // BoG / MFI controls (additive defaults)
+  defaultFdRate: 0,
+  withdrawalThresholdAlert: 5000,
+  makerCheckerThreshold: 10000,
+  liquidityMinimumRatio: 0.15,
+  vaultCashBalance: 0,
+  liquidBankBalance: 0,
 });
 
 const BIN_FILE = 'superbin.json';
@@ -1199,6 +1260,50 @@ let assets = readJSON(ASSETS_FILE, []);
 const EXPENSES_FILE = 'expenses.json';
 let expenses = readJSON(EXPENSES_FILE, []);
 const upload = multer ? multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } }) : null;
+
+// Fixed Deposit + BoG compliance modules (additive — live-safe)
+const { registerFdRoutes } = require('./fdRoutes');
+const { registerComplianceRoutes } = require('./complianceRoutes');
+const { registerDashboardRoutes } = require('./dashboardRoutes');
+registerFdRoutes(app, {
+  isConnected,
+  getModels,
+  readJSON,
+  writeJSON,
+  newId,
+  logActivity,
+  verifyApprovalCode,
+  canApproveTxn,
+  deriveCodesFromAccountNumber,
+  getClients: () => clients,
+});
+registerComplianceRoutes(app, {
+  isConnected,
+  getModels,
+  readJSON,
+  writeJSON,
+  newId,
+  logActivity,
+  deriveCodesFromAccountNumber,
+  getConfigSnapshot: () => config,
+  getClientsFile: () => clients,
+  getLoansFile: () => loans,
+  getLoanRepayPostedFile: () => loanRepayPosted,
+  getPostedTxFile: () => postedTx,
+  calcBalanceFrom,
+  patchConfig: (partial) => {
+    config = { ...config, ...(partial || {}) };
+    writeJSON(CONFIG_FILE, config);
+  },
+});
+registerDashboardRoutes(app, {
+  isConnected,
+  getModels,
+  getClientsFile: () => clients,
+  getLoansFile: () => loans,
+  getLoanRepayPostedFile: () => loanRepayPosted,
+  getPostedTxFile: () => postedTx,
+});
 
 // Health
 app.get('/health', (req, res) => {
@@ -2464,36 +2569,41 @@ app.post('/notifications/:id/resend', requireAdmin, async (req, res) => {
 app.get('/clients', async (req, res) => {
   const { q, accountNumber, manager } = req.query;
   if (isConnected()) {
-    const { Client } = getModels();
-    const filter = {};
-    if (accountNumber) filter.accountNumber = accountNumber;
-    if (manager) filter.manager = String(manager);
-    if (q) {
-      const s = String(q);
-      filter.$or = [
-        { fullName: { $regex: s, $options: 'i' } },
-        { companyName: { $regex: s, $options: 'i' } },
-        { nationalId: { $regex: s, $options: 'i' } },
-        { accountNumber: { $regex: s, $options: 'i' } },
-      ];
+    try {
+      const { Client } = getModels();
+      const filter = {};
+      if (accountNumber) filter.accountNumber = accountNumber;
+      if (manager) filter.manager = String(manager);
+      if (q) {
+        const s = String(q);
+        filter.$or = [
+          { fullName: { $regex: s, $options: 'i' } },
+          { companyName: { $regex: s, $options: 'i' } },
+          { nationalId: { $regex: s, $options: 'i' } },
+          { accountNumber: { $regex: s, $options: 'i' } },
+        ];
+      }
+      const docs = await Client.find(filter).sort({ createdAt: -1, _id: -1 }).lean();
+      const list = docs.map(d => ({
+        ...(d.data || {}),
+        id: d.id,
+        accountNumber: d.accountNumber,
+        createdAt: d.createdAt,
+        fullName: d.fullName,
+        companyName: d.companyName,
+        nationalId: d.nationalId,
+        dob: d.dob,
+        phone: d.phone,
+        companyPhone: d.companyPhone,
+        registrationDate: d.registrationDate,
+        manager: d.manager || '',
+        status: d.accountStatus || ((d.data || {}).status) || 'Active',
+      }));
+      return res.json(list);
+    } catch (e) {
+      console.error('GET /clients mongo failed:', e && e.message ? e.message : e);
+      // fall through to file store rather than hang the UI
     }
-    const docs = await Client.find(filter).sort({ createdAt: -1, _id: -1 }).lean();
-    const list = docs.map(d => ({
-      ...(d.data || {}),
-      id: d.id,
-      accountNumber: d.accountNumber,
-      createdAt: d.createdAt,
-      fullName: d.fullName,
-      companyName: d.companyName,
-      nationalId: d.nationalId,
-      dob: d.dob,
-      phone: d.phone,
-      companyPhone: d.companyPhone,
-      registrationDate: d.registrationDate,
-      manager: d.manager || '',
-      status: d.accountStatus || ((d.data || {}).status) || 'Active',
-    }));
-    return res.json(list);
   }
   let result = clients;
   if (accountNumber) result = result.filter(c => c.accountNumber === accountNumber);
@@ -2737,19 +2847,23 @@ app.get('/transactions/pending', async (req, res) => {
 app.get('/transactions/posted', async (req, res) => {
   const { accountNumber, type, from, to, id } = req.query;
   if (isConnected()) {
-    const { PostedTxn } = getModels();
-    const filter = {};
-    if (accountNumber) filter.accountNumber = accountNumber;
-    if (type) filter.kind = type;
-    if (from || to) {
-      filter.approvedAt = {};
-      if (from) filter.approvedAt.$gte = from;
-      if (to) filter.approvedAt.$lte = to;
+    try {
+      const { PostedTxn } = getModels();
+      const filter = {};
+      if (accountNumber) filter.accountNumber = accountNumber;
+      if (type) filter.kind = type;
+      if (from || to) {
+        filter.approvedAt = {};
+        if (from) filter.approvedAt.$gte = from;
+        if (to) filter.approvedAt.$lte = to;
+      }
+      if (id) filter.id = { $regex: String(id), $options: 'i' };
+      const docs = await PostedTxn.find(filter).sort({ approvedAt: -1, _id: -1 }).lean();
+      await logActivity(req, 'statements.view', 'transactions', String(accountNumber || ''), { type: type || '' });
+      return res.json(docs);
+    } catch (e) {
+      console.error('GET /transactions/posted mongo failed:', e && e.message ? e.message : e);
     }
-    if (id) filter.id = { $regex: String(id), $options: 'i' };
-    const docs = await PostedTxn.find(filter).sort({ approvedAt: -1, _id: -1 }).lean();
-    await logActivity(req, 'statements.view', 'transactions', String(accountNumber || ''), { type: type || '' });
-    return res.json(docs);
   }
   let result = postedTx;
   if (accountNumber) result = result.filter(t => t.accountNumber === accountNumber);
@@ -2884,6 +2998,18 @@ function addPending(kind) {
         return res.status(400).json({ error: 'insufficient_funds', available: bal });
       }
     }
+    // BoG control: flag large withdrawals for dual-attention (does not block existing flow)
+    const thresholdAlert = Number(config.withdrawalThresholdAlert || 0);
+    const makerThreshold = Number(config.makerCheckerThreshold || 0);
+    const meta = { ...(body.meta || {}) };
+    if (kind === 'withdraw' && thresholdAlert > 0 && amountNum >= thresholdAlert) {
+      meta.thresholdAlert = true;
+      meta.thresholdAmount = thresholdAlert;
+    }
+    if (makerThreshold > 0 && amountNum >= makerThreshold) {
+      meta.requiresElevatedReview = true;
+      meta.makerCheckerThreshold = makerThreshold;
+    }
     const txn = {
       id: body.id || newTxnId(kind),
       kind, // 'deposit' | 'withdraw'
@@ -2892,7 +3018,7 @@ function addPending(kind) {
       initiatedAt: body.initiatedAt || new Date().toISOString(),
       accountNumber: body.accountNumber,
       amount: body.amount,
-      meta: body.meta || {},
+      meta,
     };
     if (isConnected()) {
       const { PendingTxn } = getModels();
@@ -4077,7 +4203,7 @@ async function autoDormantSweep() {
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : '*',
+    origin: resolveCorsOrigin,
     credentials: true,
   },
 });
