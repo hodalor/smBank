@@ -186,6 +186,30 @@ export default function Config() {
             <input className="input" type="number" step="0.01" min="0" name="loanOverdueDailyPenaltyRate" value={cfg.loanOverdueDailyPenaltyRate ?? 0} onChange={change} />
           </label>
           <label>
+            Default Fixed Deposit Rate (% p.a.)
+            <input className="input" type="number" step="0.01" min="0" name="defaultFdRate" value={cfg.defaultFdRate ?? 0} onChange={change} />
+          </label>
+          <label>
+            Withdrawal Threshold Alert (GHS)
+            <input className="input" type="number" step="0.01" min="0" name="withdrawalThresholdAlert" value={cfg.withdrawalThresholdAlert ?? 5000} onChange={change} />
+          </label>
+          <label>
+            Maker-Checker Amount Threshold (GHS)
+            <input className="input" type="number" step="0.01" min="0" name="makerCheckerThreshold" value={cfg.makerCheckerThreshold ?? 10000} onChange={change} />
+          </label>
+          <label>
+            Liquidity Minimum Ratio (e.g. 0.15 = 15%)
+            <input className="input" type="number" step="0.01" min="0" name="liquidityMinimumRatio" value={cfg.liquidityMinimumRatio ?? 0.15} onChange={change} />
+          </label>
+          <label>
+            Vault Cash Balance (GHS)
+            <input className="input" type="number" step="0.01" min="0" name="vaultCashBalance" value={cfg.vaultCashBalance ?? 0} onChange={change} />
+          </label>
+          <label>
+            Liquid Bank Balance (GHS)
+            <input className="input" type="number" step="0.01" min="0" name="liquidBankBalance" value={cfg.liquidBankBalance ?? 0} onChange={change} />
+          </label>
+          <label>
             Bank Code (2 digits)
             <input
               className="input"

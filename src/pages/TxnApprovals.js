@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { hasPermission, PERMISSIONS } from '../state/ops';
-import { approvePendingTransaction, listPendingTransactions, rejectPendingTransaction, getMe } from '../api';
+import { approvePendingTransaction, listPendingTransactions, rejectPendingTransaction } from '../api';
 import { printTxnReceipt } from '../state/ops';
 import { showError, showSuccess } from '../components/Toaster';
 import Pager from '../components/Pager';
@@ -14,7 +14,6 @@ export default function TxnApprovals() {
   const [askCodeFor, setAskCodeFor] = useState(null);
   const [code, setCode] = useState('');
   const [show, setShow] = useState(false);
-  const [my, setMy] = useState(null);
   const load = async () => {
     try {
       const res = await listPendingTransactions({ type: 'deposit,withdraw' });
@@ -24,7 +23,6 @@ export default function TxnApprovals() {
     }
   };
   useEffect(() => { if (!allowed) return; load(); }, [allowed]);
-  useEffect(() => { if (!allowed) return; (async () => { try { setMy(await getMe()); } catch {} })(); }, [allowed]);
   const approve = async (id) => { setAskCodeFor(id); setCode(''); setShow(false); };
   const reject = async (id) => {
     try { await rejectPendingTransaction(id, {}); showSuccess('Transaction rejected'); }
@@ -62,7 +60,11 @@ export default function TxnApprovals() {
                 <td>{r.kind === 'deposit' ? 'Deposit' : 'Withdrawal'}</td>
                 <td>{r.accountNumber}</td>
                 <td>{r.initiatorName || '—'}</td>
-                <td>{r.amount ? gh(r.amount) : '—'}</td>
+                <td>
+                  {r.amount ? gh(r.amount) : '—'}
+                  {r.meta?.thresholdAlert ? <div style={{ color: '#b45309', fontSize: 11 }}>Threshold alert</div> : null}
+                  {r.meta?.requiresElevatedReview ? <div style={{ color: '#b91c1c', fontSize: 11 }}>Maker-checker review</div> : null}
+                </td>
                 <td>{r.initiatedAt || '—'}</td>
                 <td>{r.meta?.notes || ''}</td>
                 <td>—</td>
@@ -97,9 +99,6 @@ export default function TxnApprovals() {
                 <input className="input" type={show ? 'text' : 'password'} value={code} onChange={e => setCode(e.target.value)} maxLength={6} placeholder="******" style={{ flex: 1 }} />
                 <button className="btn" onClick={() => setShow(s => !s)}>{show ? (<><IconEye /><span>Hide</span></>) : (<><IconEye /><span>Show</span></>)}</button>
               </div>
-              {my && my.approvalCode && (
-                <div style={{ marginTop: 8, fontSize: 12, color: '#64748b' }}>Hint: Find your code in My Account.</div>
-              )}
               <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button className="btn" onClick={() => setAskCodeFor(null)}><IconX /><span>Cancel</span></button>
                 <button className="btn btn-primary" onClick={async () => {

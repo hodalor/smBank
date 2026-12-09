@@ -10,7 +10,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #0f172a;
+  /* Logo navy from AA Cooperative Mutual mark */
+  background: #1a3771;
   color: #fff;
   padding: 20px 16px;
   z-index: 10;
@@ -46,7 +47,7 @@
   display: none;
 }
 .nav-item {
-  color: #cbd5e1;
+  color: rgba(255, 255, 255, 0.82);
   text-decoration: none;
   padding: 10px 12px;
   border-radius: 8px;
@@ -55,11 +56,11 @@
   gap: 10px;
 }
 .nav-item:hover {
-  background: #1e293b;
+  background: rgba(255, 255, 255, 0.12);
   color: #fff;
 }
 .nav-item.active {
-  background: #1e293b;
+  background: rgba(255, 255, 255, 0.18);
   color: #fff;
 }
 .nav-item svg {
@@ -86,7 +87,7 @@
 }
 .nav-group.current > .nav-group-toggle,
 .nav-group.open > .nav-group-toggle {
-  background: #162033;
+  background: rgba(0, 0, 0, 0.18);
   color: #fff;
 }
 .nav-caret {
@@ -103,7 +104,7 @@
   gap: 2px;
   padding: 2px 0 6px 8px;
   margin-left: 12px;
-  border-left: 1px solid #1e293b;
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
 }
 .nav-group.open > .nav-sub {
   display: grid;
@@ -113,7 +114,7 @@
   font-size: 13px;
 }
 .nav-sub .nav-item.active {
-  background: #1e293b;
+  background: rgba(255, 255, 255, 0.18);
 }
 .topbar {
   position: fixed;

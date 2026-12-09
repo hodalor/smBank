@@ -281,7 +281,6 @@ export default function Activity() {
       <div className="dashboard-header">
         <div>
           <h1>Activity</h1>
-          <div className="dashboard-subtitle">Track actions across users, clients, transactions, loans, and configuration changes.</div>
         </div>
       </div>
       <div className="card" style={{ marginBottom: 16, display: 'grid', gap: 12 }}>

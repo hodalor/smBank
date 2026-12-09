@@ -179,82 +179,67 @@ export default function Deposit() {
         </table>
         <Pager total={rows.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
       </div>
-      <Modal open={showForm} title="New Deposit" subtitle="Deposits are submitted for approval" onClose={() => setShowForm(false)}>
+      <Modal open={showForm} title="New Deposit" subtitle="Deposits are submitted for approval" onClose={() => setShowForm(false)} width="min(720px, 100%)">
       <form onSubmit={submit} className="form">
-        <label>
-          Account Number
-          <div className="row">
-            <input className="input" name="accountNumber" value={form.accountNumber} onChange={change} onBlur={lookup} placeholder="Account / Name / ID" required />
-            <button className="btn" type="button" onClick={lookup}><IconSearch /><span>Lookup</span></button>
-          </div>
-        </label>
-        {client && (
-          <div className="row" style={{ gap: 24 }}>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>Name</div><div>{client.name}</div></div>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>National ID</div><div>{client.nationalId}</div></div>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>DOB</div><div>{client.dob}</div></div>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>Phone</div><div>{client.phone}</div></div>
-          </div>
-        )}
-        {client && (
-          <div className="row" style={{ gap: 24 }}>
-            <div>
-              <div style={{ color: '#64748b', fontSize: 12 }}>Account Status</div>
-              <div style={{ fontWeight: 600 }}>{accountStatus}</div>
+        <div className="form-grid">
+          <label className="form-span-2">
+            Account Number
+            <div className="filter-inline">
+              <input className="input" name="accountNumber" value={form.accountNumber} onChange={change} onBlur={lookup} placeholder="Account / Name / ID" required />
+              <button className="btn" type="button" onClick={lookup}><IconSearch /><span>Lookup</span></button>
             </div>
-          </div>
-        )}
-        {client && (
-          <div className="row" style={{ gap: 24 }}>
-            <div>
-              <div style={{ color: '#64748b', fontSize: 12 }}>Account Balance</div>
-              <div>{loadingBal ? 'Loading…' : toCurrency(accountBal)}</div>
+          </label>
+          {client && (
+            <div className="form-span-2 row" style={{ gap: 24, flexWrap: 'wrap' }}>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>Name</div><div>{client.name}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>National ID</div><div>{client.nationalId}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>DOB</div><div>{client.dob}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>Phone</div><div>{client.phone}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>Status</div><div style={{ fontWeight: 600 }}>{accountStatus}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>Account Balance</div><div>{loadingBal ? 'Loading…' : toCurrency(accountBal)}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>Loan Balance</div><div>{loadingBal ? 'Loading…' : toCurrency(loanBal)}</div></div>
             </div>
-            <div>
-              <div style={{ color: '#64748b', fontSize: 12 }}>Loan Balance</div>
-              <div>{loadingBal ? 'Loading…' : toCurrency(loanBal)}</div>
-            </div>
-          </div>
-        )}
-        <label>
-          Depositor Name
-          <input className="input" name="depositorName" value={form.depositorName} onChange={change} required />
-        </label>
-        <label>
-          Depositor Address
-          <input className="input" name="depositorAddress" value={form.depositorAddress} onChange={change} />
-        </label>
-        <label>
-          Source of Income
-          <select className="input" name="incomeSource" value={form.incomeSource} onChange={change} required>
-            <option value="">Select source</option>
-            <option value="Salary">Salary</option>
-            <option value="Business">Business</option>
-            <option value="Farming">Farming</option>
-            <option value="Remittance">Remittance</option>
-            <option value="Other">Other</option>
-          </select>
-        </label>
-        <label>
-          Amount
-          <input className="input" type="number" name="amount" value={form.amount} onChange={change} required />
-        </label>
-        <label>
-          Initiation Time
-          <input className="input" value={initiatedAt} readOnly />
-        </label>
-        <label>
-          Payment Method
-          <select className="input" name="method" value={form.method} onChange={change}>
-            <option value="cash">Cash</option>
-            <option value="mobile">Mobile Money</option>
-            <option value="bank">Bank</option>
-          </select>
-        </label>
-        <label>
-          Notes
-          <input className="input" name="notes" value={form.notes} onChange={change} placeholder="Optional" />
-        </label>
+          )}
+          <label>
+            Depositor Name
+            <input className="input" name="depositorName" value={form.depositorName} onChange={change} required />
+          </label>
+          <label>
+            Depositor Address
+            <input className="input" name="depositorAddress" value={form.depositorAddress} onChange={change} />
+          </label>
+          <label>
+            Source of Income
+            <select className="input" name="incomeSource" value={form.incomeSource} onChange={change} required>
+              <option value="">Select source</option>
+              <option value="Salary">Salary</option>
+              <option value="Business">Business</option>
+              <option value="Farming">Farming</option>
+              <option value="Remittance">Remittance</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+          <label>
+            Amount
+            <input className="input" type="number" name="amount" value={form.amount} onChange={change} required />
+          </label>
+          <label>
+            Initiation Time
+            <input className="input" value={initiatedAt} readOnly />
+          </label>
+          <label>
+            Payment Method
+            <select className="input" name="method" value={form.method} onChange={change}>
+              <option value="cash">Cash</option>
+              <option value="mobile">Mobile Money</option>
+              <option value="bank">Bank</option>
+            </select>
+          </label>
+          <label className="form-span-2">
+            Notes
+            <input className="input" name="notes" value={form.notes} onChange={change} placeholder="Optional" />
+          </label>
+        </div>
         <button className="btn btn-primary" type="submit"><IconSend /><span>Submit for Approval</span></button>
       </form>
       </Modal>

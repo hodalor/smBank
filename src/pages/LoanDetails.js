@@ -80,7 +80,6 @@ export default function LoanDetails() {
       <div className="row" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
           <h1>Loan {loan.id}</h1>
-          <div className="dashboard-subtitle">Branded loan detail view with portfolio summary and borrower information.</div>
         </div>
         <div className="row">
           <button className="btn" type="button" onClick={exportPdf}><IconDownload /><span>Export PDF</span></button>

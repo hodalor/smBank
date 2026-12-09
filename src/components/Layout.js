@@ -264,6 +264,8 @@ function IconChevron({ open }) {
 
 function isPathActive(pathname, to) {
   if (to === '/loans') return pathname === '/loans' || /^\/loans\/[^/]+$/.test(pathname);
+  if (to === '/fixed-deposits') return pathname.startsWith('/fixed-deposits');
+  if (to === '/credit/risk') return pathname === '/credit/risk' || pathname === '/compliance';
   return pathname === to || pathname.startsWith(`${to}/`);
 }
 
@@ -295,29 +297,58 @@ export default function Layout() {
     closeMenus();
     addTab(item);
   };
+  // Commercial-bank style groups (Fidelity / Ecobank pattern): tellering, credit, deposits, treasury, admin
   const operationsItems = [
     hasPermission(PERMISSIONS.DEPOSIT_CREATE) && { to: '/transactions/deposit', label: 'Deposit', icon: <IconArrowDownBox /> },
     hasPermission(PERMISSIONS.WITHDRAW_CREATE) && { to: '/transactions/withdraw', label: 'Withdrawal', icon: <IconArrowUpBox /> },
     hasPermission(PERMISSIONS.TXN_APPROVALS_VIEW) && { to: '/transactions/approvals', label: 'Txn Approvals', icon: <IconCheckCircle /> },
     hasPermission(PERMISSIONS.TXN_RECORDS_VIEW) && { to: '/transactions/records', label: 'Txn Records', icon: <IconList /> },
     hasPermission(PERMISSIONS.STATEMENTS_VIEW) && { to: '/statements', label: 'Statement', icon: <IconFileText /> },
+    (hasPermission(PERMISSIONS.COMPLIANCE_VIEW) || hasPermission(PERMISSIONS.REPORTS_VIEW)) && { to: '/operations/collections', label: 'Field Collections', icon: <IconUsers /> },
   ].filter(Boolean);
   const creditItems = [
     hasPermission(PERMISSIONS.LOANS_VIEW) && { to: '/loans', label: 'Loans', icon: <IconCreditCard /> },
     hasPermission(PERMISSIONS.LOANS_REPAYMENTS_VIEW) && { to: '/loans/statements', label: 'Loan Statement', icon: <IconFileText /> },
-    hasPermission(PERMISSIONS.LOANS_APPROVALS_VIEW) && { to: '/loans/approvals', label: 'Approvals', icon: <IconCheckCircle /> },
+    hasPermission(PERMISSIONS.LOANS_APPROVALS_VIEW) && { to: '/loans/approvals', label: 'Loan Approvals', icon: <IconCheckCircle /> },
     hasPermission(PERMISSIONS.LOANS_RECORDS_VIEW) && { to: '/loans/records', label: 'Loan Records', icon: <IconList /> },
     hasPermission(PERMISSIONS.LOANS_REPAYMENTS_VIEW) && { to: '/loans/repayments', label: 'Repayment Records', icon: <IconList /> },
     hasPermission(PERMISSIONS.LOANS_REPAY_CREATE) && { to: '/loans/repay', label: 'Repay Loan', icon: <IconUTurn /> },
     hasPermission(PERMISSIONS.LOANS_REPAY_APPROVALS_VIEW) && { to: '/loans/repay/approvals', label: 'Repay Approvals', icon: <IconCheckCircle /> },
+    (hasPermission(PERMISSIONS.COMPLIANCE_VIEW) || hasPermission(PERMISSIONS.REPORTS_VIEW) || hasPermission(PERMISSIONS.LOANS_VIEW)) && { to: '/credit/risk', label: 'Portfolio Risk', icon: <IconBarChart /> },
+    (hasPermission(PERMISSIONS.COMPLIANCE_VIEW) || hasPermission(PERMISSIONS.REPORTS_VIEW) || hasPermission(PERMISSIONS.LOANS_VIEW)) && { to: '/credit/accounting', label: 'Loan Accounting', icon: <IconClipboard /> },
+  ].filter(Boolean);
+  const depositsItems = [
+    hasPermission(PERMISSIONS.FIXED_DEPOSITS_VIEW) && { to: '/fixed-deposits', label: 'Fixed Deposits', icon: <IconCreditCard /> },
+  ].filter(Boolean);
+  const treasuryItems = [
+    (hasPermission(PERMISSIONS.COMPLIANCE_VIEW) || hasPermission(PERMISSIONS.REPORTS_VIEW) || hasPermission(PERMISSIONS.TXN_APPROVALS_VIEW)) && { to: '/treasury/liquidity', label: 'Vault & Liquidity', icon: <IconDatabase /> },
+    canExpenseAction('view') && { to: '/expenses', label: 'Expenses', icon: <IconReceipt /> },
+  ].filter(Boolean);
+  const adminItems = [
+    hasPermission(PERMISSIONS.REPORTS_VIEW) && { to: '/reports', label: 'Reports', icon: <IconBarChart /> },
+    hasPermission(PERMISSIONS.ASSETS_VIEW) && { to: '/assets', label: 'Assets', icon: <IconDatabase /> },
+    hasPermission(PERMISSIONS.CONFIG_MANAGE) && { to: '/config', label: 'Config', icon: <IconSliders /> },
+    hasPermission(PERMISSIONS.USERS_MANAGE) && { to: '/users', label: 'Users', icon: <IconUsers /> },
+    hasPermission(PERMISSIONS.ACTIVITY_VIEW) && { to: '/activity', label: 'Activity', icon: <IconActivity /> },
+    hasPermission(PERMISSIONS.MEDIA_UPLOAD) && { to: '/media', label: 'Media', icon: <IconImage /> },
+    hasPermission(PERMISSIONS.NOTIFY_SEND) && { to: '/promotions', label: 'Promotions', icon: <IconMegaphone /> },
+    hasPermission(PERMISSIONS.NOTIFY_SEND) && { to: '/notifications', label: 'Notifications', icon: <IconBell /> },
+    hasPermission(PERMISSIONS.SERVERLOGS_VIEW) && { to: '/server-logs', label: 'Server Logs', icon: <IconTerminal /> },
+    hasPermission(PERMISSIONS.SUPERBIN_VIEW) && { to: '/super-bin', label: 'Super Bin', icon: <IconTrash /> },
   ].filter(Boolean);
   const opsActive = operationsItems.some((item) => isPathActive(location.pathname, item.to));
   const creditActive = creditItems.some((item) => isPathActive(location.pathname, item.to));
+  const depositsActive = depositsItems.some((item) => isPathActive(location.pathname, item.to));
+  const treasuryActive = treasuryItems.some((item) => isPathActive(location.pathname, item.to));
+  const adminActive = adminItems.some((item) => isPathActive(location.pathname, item.to));
   useEffect(() => {
     if (opsActive) setOpenMenu('operations');
     else if (creditActive) setOpenMenu('credit');
+    else if (depositsActive) setOpenMenu('deposits');
+    else if (treasuryActive) setOpenMenu('treasury');
+    else if (adminActive) setOpenMenu('admin');
     else setOpenMenu(null);
-  }, [location.pathname, opsActive, creditActive]);
+  }, [location.pathname, opsActive, creditActive, depositsActive, treasuryActive, adminActive]);
   return (
     <div className={`layout${sidebarHidden ? ' no-sidebar' : ''}`}>
       <aside className={`sidebar${sidebarOpen ? ' open' : ''}${sidebarHidden ? ' collapsed' : ''}`}>
@@ -364,38 +395,47 @@ export default function Layout() {
               </div>
             </div>
           )}
-          {canExpenseAction('view') && (
-            <NavLink to="/expenses" className="nav-item" onClick={() => go({ to: '/expenses', label: 'Expenses' })}><IconReceipt /><span>Expenses</span></NavLink>
+          {depositsItems.length > 0 && (
+            <div className={`nav-group${openMenu === 'deposits' ? ' open' : ''}${depositsActive ? ' current' : ''}`}>
+              <button type="button" className="nav-item nav-group-toggle" onClick={() => toggleMenu('deposits')}>
+                <IconLayers /><span>Deposits</span><IconChevron open={openMenu === 'deposits'} />
+              </button>
+              <div className="nav-sub">
+                {depositsItems.map((item) => (
+                  <NavLink key={item.to} to={item.to} className="nav-item" onClick={() => addTab({ to: item.to, label: item.label })}>
+                    {item.icon}<span>{item.label}</span>
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           )}
-          {hasPermission(PERMISSIONS.REPORTS_VIEW) && (
-            <NavLink to="/reports" className="nav-item" onClick={() => go({ to: '/reports', label: 'Reports' })}><IconBarChart /><span>Reports</span></NavLink>
+          {treasuryItems.length > 0 && (
+            <div className={`nav-group${openMenu === 'treasury' ? ' open' : ''}${treasuryActive ? ' current' : ''}`}>
+              <button type="button" className="nav-item nav-group-toggle" onClick={() => toggleMenu('treasury')}>
+                <IconDatabase /><span>Treasury</span><IconChevron open={openMenu === 'treasury'} />
+              </button>
+              <div className="nav-sub">
+                {treasuryItems.map((item) => (
+                  <NavLink key={item.to} to={item.to} className="nav-item" onClick={() => addTab({ to: item.to, label: item.label })}>
+                    {item.icon}<span>{item.label}</span>
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           )}
-          {hasPermission(PERMISSIONS.ASSETS_VIEW) && (
-            <NavLink to="/assets" className="nav-item" onClick={() => go({ to: '/assets', label: 'Assets Reg' })}><IconDatabase /><span>Assets Reg</span></NavLink>
-          )}
-          {hasPermission(PERMISSIONS.CONFIG_MANAGE) && (
-            <NavLink to="/config" className="nav-item" onClick={() => go({ to: '/config', label: 'Config' })}><IconSliders /><span>Config</span></NavLink>
-          )}
-          {hasPermission(PERMISSIONS.USERS_MANAGE) && (
-            <NavLink to="/users" className="nav-item" onClick={() => go({ to: '/users', label: 'Users' })}><IconUsers /><span>Users</span></NavLink>
-          )}
-          {hasPermission(PERMISSIONS.ACTIVITY_VIEW) && (
-            <NavLink to="/activity" className="nav-item" onClick={() => go({ to: '/activity', label: 'Activity' })}><IconActivity /><span>Activity</span></NavLink>
-          )}
-          {hasPermission(PERMISSIONS.MEDIA_UPLOAD) && (
-            <NavLink to="/media" className="nav-item" onClick={() => go({ to: '/media', label: 'Media Upload' })}><IconImage /><span>Media Upload</span></NavLink>
-          )}
-          {hasPermission(PERMISSIONS.NOTIFY_SEND) && (
-            <NavLink to="/promotions" className="nav-item" onClick={() => go({ to: '/promotions', label: 'Promotions' })}><IconMegaphone /><span>Promotions</span></NavLink>
-          )}
-          {hasPermission(PERMISSIONS.NOTIFY_SEND) && (
-            <NavLink to="/notifications" className="nav-item" onClick={() => go({ to: '/notifications', label: 'Notifications' })}><IconBell /><span>Notifications</span></NavLink>
-          )}
-          {hasPermission(PERMISSIONS.SERVERLOGS_VIEW) && (
-            <NavLink to="/server-logs" className="nav-item" onClick={() => go({ to: '/server-logs', label: 'Server Logs' })}><IconTerminal /><span>Server Logs</span></NavLink>
-          )}
-          {hasPermission(PERMISSIONS.SUPERBIN_VIEW) && (
-            <NavLink to="/super-bin" className="nav-item" onClick={() => go({ to: '/super-bin', label: 'Super Bin' })}><IconTrash /><span>Super Bin</span></NavLink>
+          {adminItems.length > 0 && (
+            <div className={`nav-group${openMenu === 'admin' ? ' open' : ''}${adminActive ? ' current' : ''}`}>
+              <button type="button" className="nav-item nav-group-toggle" onClick={() => toggleMenu('admin')}>
+                <IconSliders /><span>Administration</span><IconChevron open={openMenu === 'admin'} />
+              </button>
+              <div className="nav-sub">
+                {adminItems.map((item) => (
+                  <NavLink key={item.to} to={item.to} className="nav-item" onClick={() => addTab({ to: item.to, label: item.label })}>
+                    {item.icon}<span>{item.label}</span>
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           )}
           <NavLink to="/docs" className="nav-item" onClick={() => go({ to: '/docs', label: 'Docs' })}><IconBook /><span>Docs</span></NavLink>
         </nav>

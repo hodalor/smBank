@@ -99,7 +99,6 @@ export default function LoanRepayApprovals() {
                 <input className="input" type={show ? 'text' : 'password'} value={code} onChange={e => setCode(e.target.value)} maxLength={6} placeholder="******" style={{ flex: 1 }} />
                 <button className="btn" onClick={() => setShow(s => !s)}>{show ? (<><IconEye /><span>Hide</span></>) : (<><IconEye /><span>Show</span></>)}</button>
               </div>
-              {my && my.approvalCode && <div style={{ marginTop: 8, fontSize: 12, color: '#64748b' }}>Hint: Find your code in My Account.</div>}
               <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                 <button className="btn" onClick={() => setAskCodeFor(null)}><IconX /><span>Cancel</span></button>
                 <button className="btn btn-primary" onClick={async () => {

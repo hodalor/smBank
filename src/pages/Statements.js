@@ -4,7 +4,8 @@ import { directoryLookup, listClients, listPostedTransactions } from '../api';
 import { displayUserName, hasPermission, PERMISSIONS } from '../state/ops';
 import { showError, showWarning } from '../components/Toaster';
 import Pager from '../components/Pager';
-import { IconSearch, IconDownload, IconX, IconFile } from '../components/Icons';
+import Modal from '../components/Modal';
+import { IconSearch, IconDownload, IconX, IconFile, IconFilter } from '../components/Icons';
 import { openBrandedPrintWindow } from '../utils/printLayouts';
 import { downloadCsvFile } from '../utils/downloads';
 
@@ -20,11 +21,12 @@ export default function Statements() {
   const [endDate, setEndDate] = useState('');
   const [typeFilter, setTypeFilter] = useState('All');
   const [client, setClient] = useState(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const location = useLocation();
   useEffect(() => {
     try {
       const sp = new URLSearchParams(location.search);
-      const acct = sp.get('accountNumber') || '';
+      const acct = sp.get('accountNumber') || sp.get('account') || '';
       if (acct) setAccountNumber(acct);
     } catch {}
   }, [location.search]);
@@ -39,8 +41,7 @@ export default function Statements() {
         if (endDate) q.to = endDate;
         if (txnId) q.id = txnId.trim();
         const tx = await listPostedTransactions(q);
-        // Only include deposits and withdrawals for main account statements
-        setPostedTx(tx.filter(p => p.kind === 'deposit' || p.kind === 'withdraw'));
+        setPostedTx(tx.filter((p) => p.kind === 'deposit' || p.kind === 'withdraw'));
       } catch {
         setPostedTx([]);
       }
@@ -49,7 +50,7 @@ export default function Statements() {
   }, [accountNumber, startDate, endDate, txnId]);
 
   const postedTransactions = useMemo(() => {
-    return postedTx.map(p => {
+    return postedTx.map((p) => {
       const type = p.kind === 'deposit' ? 'Deposit' : 'Withdrawal';
       const notes = p.meta?.notes || '';
       return {
@@ -60,14 +61,14 @@ export default function Statements() {
         date: p.approvedAt,
         initiator: displayUserName(p.initiatorName) || '',
         approver: displayUserName(p.approverName) || '',
-        notes
+        notes,
       };
     });
   }, [postedTx]);
 
   const rows = useMemo(() => {
     const combined = [...postedTransactions];
-    return combined.filter(t => {
+    return combined.filter((t) => {
       if (txnId && !String(t.id || '').includes(txnId.trim())) return false;
       if (accountNumber && t.account !== accountNumber) return false;
       if (typeFilter !== 'All' && t.type !== typeFilter) return false;
@@ -84,6 +85,38 @@ export default function Statements() {
       return acc;
     }, 0);
   }, [rows]);
+
+  const lookup = () => {
+    const q = accountNumber.trim();
+    if (!q) return;
+    if (/^\d{10}$/.test(q)) {
+      directoryLookup(q).then((c) => { setClient(c); }).catch((e) => {
+        setClient(null);
+        if (e && e.status === 404) showError('Account not found');
+        else showError('Lookup failed');
+      });
+      return;
+    }
+    listClients({ q }).then((list) => {
+      if (list && list.length) {
+        setAccountNumber(list[0].accountNumber);
+        directoryLookup(list[0].accountNumber).then((c) => setClient(c)).catch((e) => {
+          setClient(null);
+          if (e && e.status === 404) showError('Account not found');
+          else showError('Lookup failed');
+        });
+      } else showWarning('No matching client found');
+    }).catch(() => { showError('Lookup failed'); });
+  };
+
+  const clearAll = () => {
+    setAccountNumber('');
+    setTxnId('');
+    setStartDate('');
+    setEndDate('');
+    setTypeFilter('All');
+    setClient(null);
+  };
 
   const downloadCSV = (filename, tableRows, header) => {
     downloadCsvFile(filename, header, tableRows);
@@ -129,58 +162,37 @@ export default function Statements() {
   const [pageSize, setPageSize] = useState(10);
   const start = (page - 1) * pageSize;
   const pageRows = rows.slice(start, start + pageSize);
+  const filterCount = [txnId, startDate, endDate, typeFilter !== 'All' ? typeFilter : ''].filter(Boolean).length;
+
   if (!hasPermission(PERMISSIONS.STATEMENTS_VIEW)) return <div className="card">Not authorized.</div>;
   return (
     <div className="stack">
-      <div className="dashboard-header">
-        <div>
-          <h1>Statements</h1>
-          <div className="dashboard-subtitle">Preview account activity and export a branded statement with company letterhead.</div>
+      <div className="page-head">
+        <h1>Statements</h1>
+        <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+          <button className="btn" type="button" onClick={() => setFiltersOpen(true)}>
+            <IconFilter /><span>Filters{filterCount ? ` (${filterCount})` : ''}</span>
+          </button>
+          <button className="btn" type="button" onClick={clearAll}><IconX /><span>Clear</span></button>
         </div>
       </div>
-      <div className="card" style={{ display: 'grid', gap: 12 }}>
-        <label>
-          Account Number
-          <div className="row">
-            <input className="input" placeholder="Account / Name / ID" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} />
-            <button className="btn" type="button" onClick={() => {
-              const q = accountNumber.trim();
-              if (/^\\d{10}$/.test(q)) {
-                directoryLookup(q).then(c => { setClient(c); }).catch((e) => { setClient(null); if (e && e.status === 404) showError('Account not found'); else showError('Lookup failed'); });
-              } else {
-                listClients({ q }).then(list => {
-                  if (list && list.length) {
-                    setAccountNumber(list[0].accountNumber);
-                    directoryLookup(list[0].accountNumber).then(c => setClient(c)).catch((e) => { setClient(null); if (e && e.status === 404) showError('Account not found'); else showError('Lookup failed'); });
-                  }
-                  else showWarning('No matching client found');
-                }).catch(() => { showError('Lookup failed'); });
-              }
-            }}><IconSearch /><span>Lookup</span></button>
-          </div>
-        </label>
-        <label>
-          Transaction ID
-          <input className="input" placeholder="e.g. TX-000000000001 / D-... / W-..." value={txnId} onChange={(e) => setTxnId(e.target.value)} />
-        </label>
-        {client && (
-          <div className="row" style={{ gap: 24 }}>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>Name</div><div>{client.name}</div></div>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>National ID</div><div>{client.nationalId}</div></div>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>DOB</div><div>{client.dob}</div></div>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>Phone</div><div>{client.phone}</div></div>
-          </div>
-        )}
-        <div className="form-grid">
-          <label>
-            Start Date
-            <input className="input" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+
+      <div className="card">
+        <div className="filter-bar">
+          <label style={{ flex: '1 1 280px' }}>
+            Account
+            <div className="filter-inline">
+              <input
+                className="input"
+                placeholder="Account / Name / ID"
+                value={accountNumber}
+                onChange={(e) => setAccountNumber(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') lookup(); }}
+              />
+              <button className="btn btn-primary" type="button" onClick={lookup}><IconSearch /><span>Lookup</span></button>
+            </div>
           </label>
-          <label>
-            End Date
-            <input className="input" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-          </label>
-          <label>
+          <label className="tight">
             Type
             <select className="input" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
               <option>All</option>
@@ -189,11 +201,46 @@ export default function Statements() {
             </select>
           </label>
         </div>
-        <div className="row">
-          <button className="btn btn-primary" onClick={() => setAccountNumber(accountNumber)}><IconDownload /><span>Load</span></button>
-          <button className="btn" onClick={() => { setAccountNumber(''); }}><IconX /><span>Clear</span></button>
-        </div>
+        {client && (
+          <div className="row" style={{ gap: 24, marginTop: 12, flexWrap: 'wrap' }}>
+            <div><div style={{ color: '#64748b', fontSize: 12 }}>Name</div><div>{client.name}</div></div>
+            <div><div style={{ color: '#64748b', fontSize: 12 }}>National ID</div><div>{client.nationalId}</div></div>
+            <div><div style={{ color: '#64748b', fontSize: 12 }}>DOB</div><div>{client.dob}</div></div>
+            <div><div style={{ color: '#64748b', fontSize: 12 }}>Phone</div><div>{client.phone}</div></div>
+          </div>
+        )}
       </div>
+
+      <Modal open={filtersOpen} title="Statement Filters" onClose={() => setFiltersOpen(false)} width="min(520px, 100%)">
+        <div className="form">
+          <label>
+            Transaction ID
+            <input className="input" placeholder="e.g. TX-000000000001 / D-... / W-..." value={txnId} onChange={(e) => setTxnId(e.target.value)} />
+          </label>
+          <div className="form-grid">
+            <label>
+              Start Date
+              <input className="input" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            </label>
+            <label>
+              End Date
+              <input className="input" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            </label>
+          </div>
+          <label>
+            Type
+            <select className="input" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+              <option>All</option>
+              <option>Deposit</option>
+              <option>Withdrawal</option>
+            </select>
+          </label>
+          <div className="row" style={{ marginTop: 8 }}>
+            <button className="btn btn-primary" type="button" onClick={() => setFiltersOpen(false)}><IconDownload /><span>Apply</span></button>
+            <button className="btn" type="button" onClick={() => { setTxnId(''); setStartDate(''); setEndDate(''); setTypeFilter('All'); }}>Reset filters</button>
+          </div>
+        </div>
+      </Modal>
 
       <div className="card client-sheet">
         <div className="client-sheet-brand">
@@ -214,7 +261,7 @@ export default function Statements() {
             <div className="client-sheet-stat"><div className="client-sheet-stat-label">Type Filter</div><div className="client-sheet-stat-value">{typeFilter}</div></div>
           </div>
           <div className="row">
-            <button className="btn" onClick={() => downloadCSV(`transactions_${accountNumber || 'all'}.csv`, rows, ['id','account','type','amount','date','initiator','approver','notes'])}><IconDownload /><span>Download CSV</span></button>
+            <button className="btn" onClick={() => downloadCSV(`transactions_${accountNumber || 'all'}.csv`, rows, ['id', 'account', 'type', 'amount', 'date', 'initiator', 'approver', 'notes'])}><IconDownload /><span>Download CSV</span></button>
             <button className="btn btn-primary" onClick={printTables}><IconFile /><span>Download PDF</span></button>
           </div>
         </div>
@@ -236,7 +283,7 @@ export default function Statements() {
               </tr>
             </thead>
             <tbody>
-              {pageRows.map(r => (
+              {pageRows.map((r) => (
                 <tr key={r.id}>
                   <td>{r.id}</td>
                   <td>{r.type}</td>
@@ -247,12 +294,11 @@ export default function Statements() {
                   <td>{r.notes}</td>
                 </tr>
               ))}
+              {!rows.length && <tr><td colSpan="7">No statement transactions found.</td></tr>}
             </tbody>
           </table>
           <Pager total={rows.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
         </div>
-
-        {/* Loan repayments intentionally omitted from main account statements */}
       </div>
     </div>
   );

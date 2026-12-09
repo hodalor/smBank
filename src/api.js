@@ -154,6 +154,12 @@ export async function listClients(params = {}) {
   if (params.q) q.set('q', params.q);
   return apiFetch(`/clients?${q.toString()}`, { method: 'GET' });
 }
+export async function getDashboardSummary(params = {}) {
+  const q = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v); });
+  const qs = q.toString();
+  return apiFetch(`/dashboard/summary${qs ? `?${qs}` : ''}`);
+}
 export async function getClient(id) {
   return apiFetch(`/clients/${id}`, { method: 'GET' });
 }
@@ -343,6 +349,70 @@ export async function getNotification(id) {
 }
 export async function resendNotification(id) {
   return apiFetch(`/notifications/${encodeURIComponent(id)}/resend`, { method: 'POST' });
+}
+
+// Fixed Deposits
+export async function previewFixedDeposit(payload) {
+  return apiFetch('/fixed-deposits/preview', { method: 'POST', body: JSON.stringify(payload || {}) });
+}
+export async function listFixedDeposits(params = {}) {
+  const q = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v); });
+  const qs = q.toString();
+  return apiFetch(`/fixed-deposits${qs ? `?${qs}` : ''}`);
+}
+export async function getFixedDepositSummary() {
+  return apiFetch('/fixed-deposits/summary');
+}
+export async function getFixedDeposit(id) {
+  return apiFetch(`/fixed-deposits/${encodeURIComponent(id)}`);
+}
+export async function createFixedDeposit(payload) {
+  return apiFetch('/fixed-deposits', { method: 'POST', body: JSON.stringify(payload || {}) });
+}
+export async function updateFixedDeposit(id, payload = {}) {
+  return apiFetch(`/fixed-deposits/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload || {}) });
+}
+export async function approveFixedDeposit(id, payload = {}) {
+  return apiFetch(`/fixed-deposits/${encodeURIComponent(id)}/approve`, { method: 'POST', body: JSON.stringify(payload || {}) });
+}
+export async function rejectFixedDeposit(id, payload = {}) {
+  return apiFetch(`/fixed-deposits/${encodeURIComponent(id)}/reject`, { method: 'POST', body: JSON.stringify(payload || {}) });
+}
+export async function requestFixedDepositPayout(id, payload = {}) {
+  return apiFetch(`/fixed-deposits/${encodeURIComponent(id)}/payout`, { method: 'POST', body: JSON.stringify(payload || {}) });
+}
+export async function approveFixedDepositPayout(id, payoutId, payload = {}) {
+  return apiFetch(`/fixed-deposits/${encodeURIComponent(id)}/payout/${encodeURIComponent(payoutId)}/approve`, { method: 'POST', body: JSON.stringify(payload || {}) });
+}
+export async function rejectFixedDepositPayout(id, payoutId, payload = {}) {
+  return apiFetch(`/fixed-deposits/${encodeURIComponent(id)}/payout/${encodeURIComponent(payoutId)}/reject`, { method: 'POST', body: JSON.stringify(payload || {}) });
+}
+
+// BoG compliance
+export async function getCreditRisk() {
+  return apiFetch('/compliance/credit-risk');
+}
+export async function getLiquidity() {
+  return apiFetch('/compliance/liquidity');
+}
+export async function getCustomerBreakdown(params = {}) {
+  const q = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v); });
+  const qs = q.toString();
+  return apiFetch(`/compliance/customers${qs ? `?${qs}` : ''}`);
+}
+export async function getFieldOfficerLeaderboard() {
+  return apiFetch('/compliance/field-officers');
+}
+export async function listVaultDays(params = {}) {
+  const q = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => { if (v != null && v !== '') q.set(k, v); });
+  const qs = q.toString();
+  return apiFetch(`/compliance/vault${qs ? `?${qs}` : ''}`);
+}
+export async function saveVaultDay(payload) {
+  return apiFetch('/compliance/vault', { method: 'POST', body: JSON.stringify(payload || {}) });
 }
 
 export async function uploadMedia(file, { entityType, entityId, tag } = {}) {

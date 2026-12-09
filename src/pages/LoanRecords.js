@@ -86,28 +86,33 @@ export default function LoanRecords() {
   return (
     <div className="stack">
       <h1>Loan Records</h1>
-      <div className="card" style={{ display: 'grid', gap: 12, maxWidth: 520 }}>
-        <label>
-          Client Account
-          <div className="row">
-            <input className="input" placeholder="Account / Name / ID" value={account} onChange={(e) => setAccount(e.target.value)} />
-            <button className="btn" type="button" onClick={() => {
-              const q = account.trim();
-              if (!q) return;
-              if (/^\\d{10,13}$/.test(q)) return;
-              listClients({ q }).then(list => {
-                if (list && list.length) setAccount(list[0].accountNumber);
-                else showWarning('No matching client found');
-              }).catch(() => { showError('Lookup failed'); });
-            }}>Find</button>
+      <div className="card">
+        <div className="filter-bar">
+          <label style={{ flex: '1 1 260px' }}>
+            Client Account
+            <div className="filter-inline">
+              <input className="input" placeholder="Account / Name / ID" value={account} onChange={(e) => setAccount(e.target.value)} />
+              <button className="btn" type="button" onClick={() => {
+                const q = account.trim();
+                if (!q) return;
+                if (/^\d{10,13}$/.test(q)) return;
+                listClients({ q }).then(list => {
+                  if (list && list.length) setAccount(list[0].accountNumber);
+                  else showWarning('No matching client found');
+                }).catch(() => { showError('Lookup failed'); });
+              }}>Find</button>
+            </div>
+          </label>
+          <label className="tight">
+            Loan ID
+            <input className="input" placeholder="e.g. L0000123" value={loanId} onChange={(e) => setLoanId(e.target.value)} />
+          </label>
+          <div style={{ alignSelf: 'center', whiteSpace: 'nowrap', paddingBottom: 2 }}>
+            <strong>Total:</strong> {account ? (countPerClient.get(account) || 0) : '—'}
           </div>
-        </label>
-        <label>
-          Loan ID
-          <input className="input" placeholder="e.g. L0000123" value={loanId} onChange={(e) => setLoanId(e.target.value)} />
-        </label>
-        {/^\\d{10,13}$/.test(account) && (
-          <div className="row" style={{ gap: 24 }}>
+        </div>
+        {/^\d{10,13}$/.test(account) && (
+          <div className="row" style={{ gap: 24, marginTop: 12, flexWrap: 'wrap' }}>
             {(() => {
               if (!client || client.accountNumber !== account) {
                 directoryLookup(account).then(setClient).catch((e) => { setClient(null); if (e && e.status === 404) showError('Account not found'); else showError('Lookup failed'); });
@@ -125,9 +130,6 @@ export default function LoanRecords() {
             })()}
           </div>
         )}
-        <div>
-          <strong>Total Loans for Client:</strong> {account ? (countPerClient.get(account) || 0) : '—'}
-        </div>
       </div>
       <div className="card">
         <table className="table">

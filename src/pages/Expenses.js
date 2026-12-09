@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { canExpenseAction, displayUserName, getCurrentUser, getExpenseGrades, getRoles, hasPermission, PERMISSIONS, saveAppConfig } from '../state/ops';
-import { approveExpense, createExpense, fetchConfig, listExpenses, payExpense, rejectExpense, updateConfig } from '../api';
+import { canExpenseAction, displayUserName, getCurrentUser } from '../state/ops';
+import { approveExpense, createExpense, listExpenses, payExpense, rejectExpense } from '../api';
 import { showError, showSuccess, showWarning } from '../components/Toaster';
 import { confirm, prompt } from '../components/Confirm';
 import Pager from '../components/Pager';
 import Modal from '../components/Modal';
-import { IconCheck, IconDownload, IconFile, IconPlus, IconSave, IconSend, IconX } from '../components/Icons';
+import { IconCheck, IconDownload, IconFile, IconPlus, IconSend, IconX } from '../components/Icons';
 import { downloadCsvFile } from '../utils/downloads';
 import { openBrandedPrintWindow } from '../utils/printLayouts';
 
@@ -31,8 +31,6 @@ export default function Expenses() {
   const canCreate = canExpenseAction('create');
   const canApprove = canExpenseAction('approve');
   const canPay = canExpenseAction('pay');
-  const canAssignGrades = hasPermission(PERMISSIONS.USERS_MANAGE) || hasPermission(PERMISSIONS.CONFIG_MANAGE);
-  const [cfg, setCfg] = useState(null);
   const [tab, setTab] = useState('Pending');
   const [month, setMonth] = useState('');
   const [year, setYear] = useState(String(new Date().getFullYear()));
@@ -42,8 +40,6 @@ export default function Expenses() {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState(blankForm());
-  const [grades, setGrades] = useState(getExpenseGrades());
-  const roles = Object.values(getRoles());
 
   const load = async () => {
     try {
@@ -53,15 +49,6 @@ export default function Expenses() {
       setRows([]);
     }
   };
-
-  useEffect(() => {
-    if (!canView) return;
-    fetchConfig().then((c) => {
-      setCfg(c);
-      saveAppConfig(c);
-      setGrades(getExpenseGrades(c));
-    }).catch(() => {});
-  }, [canView]);
 
   useEffect(() => {
     if (!canView) return;
@@ -139,26 +126,6 @@ export default function Expenses() {
       showError(err.message || 'Failed to mark as paid');
     }
   };
-  const toggleGrade = (action, role) => {
-    setGrades((prev) => {
-      const list = new Set(prev[action] || []);
-      if (list.has(role)) list.delete(role);
-      else list.add(role);
-      return { ...prev, [action]: Array.from(list) };
-    });
-  };
-  const saveGrades = async () => {
-    try {
-      const next = { ...(cfg || {}), expenseGrades: grades };
-      const saved = await updateConfig(next);
-      setCfg(saved);
-      saveAppConfig(saved);
-      showSuccess('Expense grades saved');
-    } catch (err) {
-      showError(err.message || 'Failed to save grades');
-    }
-  };
-
   const filtered = rows;
   const start = (page - 1) * pageSize;
   const pageRows = filtered.slice(start, start + pageSize);
@@ -225,7 +192,6 @@ export default function Expenses() {
       <div className="page-head">
         <div>
           <h1>Bank Expenses Register</h1>
-          <div className="dashboard-subtitle">Track pending, approved and paid expenses.</div>
         </div>
         <div className="row">
           <button className="btn" type="button" onClick={exportPdf}><IconFile /><span>Export PDF</span></button>
@@ -255,11 +221,9 @@ export default function Expenses() {
             </select>
           </label>
           <div>
-            <div className="dashboard-subtitle">Currency</div>
             <div style={{ fontWeight: 700, paddingTop: 8 }}>GH₵</div>
           </div>
           <div>
-            <div className="dashboard-subtitle">{tabLabel(tab)} total</div>
             <div style={{ fontWeight: 700, paddingTop: 8 }}>{gh(totalAmount)}</div>
           </div>
         </div>
@@ -311,57 +275,30 @@ export default function Expenses() {
         <Pager total={filtered.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
       </div>
 
-      {canAssignGrades && (
-        <div className="card">
-          <h3>Assign grades</h3>
-          <div className="dashboard-subtitle" style={{ marginBottom: 12 }}>Choose which staff grades can create, approve and pay expenses.</div>
-          {['create', 'approve', 'pay'].map((action) => (
-            <div key={action} style={{ marginBottom: 12 }}>
-              <div style={{ fontWeight: 700, marginBottom: 8, textTransform: 'capitalize' }}>{action} expenses</div>
-              <div className="row" style={{ gap: 12 }}>
-                {roles.map((role) => {
-                  const locked = role === 'Admin' || role === 'Super Admin';
-                  return (
-                    <label key={`${action}-${role}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <input
-                        type="checkbox"
-                        checked={locked || (grades[action] || []).includes(role)}
-                        disabled={locked}
-                        onChange={() => toggleGrade(action, role)}
-                      />
-                      <span>{role}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-          <button className="btn btn-primary" type="button" onClick={saveGrades}><IconSave /><span>Save grades</span></button>
-        </div>
-      )}
-
-      <Modal open={open} title="New Expense" subtitle="Submitted expenses wait for approval" onClose={() => setOpen(false)}>
+      <Modal open={open} title="New Expense" subtitle="Submitted expenses wait for approval" onClose={() => setOpen(false)} width="min(640px, 100%)">
         <form className="form" onSubmit={submit}>
-          <label>
-            Date
-            <input className="input" type="date" name="date" value={form.date} onChange={change} required />
-          </label>
-          <label>
-            Expense Description
-            <input className="input" name="description" value={form.description} onChange={change} placeholder="e.g. Renting of single room" required />
-          </label>
-          <label>
-            Voucher / Ref. No.
-            <input className="input" name="voucherNo" value={form.voucherNo} onChange={change} placeholder="Optional" />
-          </label>
-          <label>
-            Amount (GH₵)
-            <input className="input" type="number" name="amount" value={form.amount} onChange={change} required min="0" step="0.01" />
-          </label>
-          <label>
-            Remarks
-            <input className="input" name="remarks" value={form.remarks} onChange={change} placeholder="Optional" />
-          </label>
+          <div className="form-grid">
+            <label>
+              Date
+              <input className="input" type="date" name="date" value={form.date} onChange={change} required />
+            </label>
+            <label>
+              Amount (GH₵)
+              <input className="input" type="number" name="amount" value={form.amount} onChange={change} required min="0" step="0.01" />
+            </label>
+            <label className="form-span-2">
+              Expense Description
+              <input className="input" name="description" value={form.description} onChange={change} placeholder="e.g. Renting of single room" required />
+            </label>
+            <label>
+              Voucher / Ref. No.
+              <input className="input" name="voucherNo" value={form.voucherNo} onChange={change} placeholder="Optional" />
+            </label>
+            <label>
+              Remarks
+              <input className="input" name="remarks" value={form.remarks} onChange={change} placeholder="Optional" />
+            </label>
+          </div>
           <div className="row">
             <button className="btn btn-primary" type="submit"><IconPlus /><span>Submit for Approval</span></button>
             <span style={{ color: '#64748b', fontSize: 13 }}>Created by {getCurrentUser().username || 'you'}</span>

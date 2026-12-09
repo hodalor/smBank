@@ -67,3 +67,37 @@ export function LoanStatusDoughnut({ counts, height = 56 }) {
   const options = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } };
   return <div style={{ height: 220 }}><Doughnut data={data} options={options} height={height} /></div>;
 }
+
+export function FdStatusDoughnut({ counts, height = 56 }) {
+  const labels = Object.keys(counts || {});
+  const values = Object.values(counts || {});
+  const data = {
+    labels,
+    datasets: [{
+      data: values.length ? values : [1],
+      backgroundColor: ['#2563eb', '#22c55e', '#f59e0b', '#64748b', '#ef4444'],
+    }],
+  };
+  const options = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } };
+  return <div style={{ height: 220 }}><Doughnut data={data} options={options} height={height} /></div>;
+}
+
+export function FdValueBar({ values, height = 56 }) {
+  const rows = values || [];
+  const data = {
+    labels: rows.map((r) => r.label),
+    datasets: [{
+      label: 'GHS',
+      data: rows.map((r) => r.value),
+      backgroundColor: ['#1d4ed8', '#0ea5e9', '#16a34a', '#b45309'],
+    }],
+  };
+  const options = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => gh(ctx.parsed.y) } } },
+    scales: { y: { grid: { lineWidth: 0.4 }, ticks: { callback: (v) => gh(v) } } },
+    layout: { padding: 8 },
+  };
+  return <div style={{ height: 240 }}><Bar data={data} options={options} height={height} /></div>;
+}

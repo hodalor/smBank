@@ -33,6 +33,8 @@ import Notifications from './pages/Notifications';
 import Docs from './pages/Docs';
 import SummarySheet from './pages/SummarySheet';
 import Expenses from './pages/Expenses';
+import FixedDeposits from './pages/FixedDeposits';
+import Compliance from './pages/Compliance';
 import { getMe } from './api';
 import { getCurrentUserName, getUserByUsername, saveUser, setCurrentUserName } from './state/ops';
 
@@ -102,6 +104,12 @@ export default function App() {
         <Route path="loans/statements" element={<LoanStatements />} />
         <Route path="summary" element={<SummarySheet />} />
         <Route path="expenses" element={<Expenses />} />
+        <Route path="fixed-deposits" element={<FixedDeposits />} />
+        <Route path="compliance" element={<Navigate to="/credit/risk" replace />} />
+        <Route path="credit/risk" element={<Compliance defaultTab="credit" />} />
+        <Route path="credit/accounting" element={<Compliance defaultTab="accounting" />} />
+        <Route path="treasury/liquidity" element={<Compliance defaultTab="liquidity" />} />
+        <Route path="operations/collections" element={<Compliance defaultTab="field" />} />
         <Route path="reports" element={<Reports />} />
         <Route path="users" element={<Users />} />
         <Route path="activity" element={<Activity />} />

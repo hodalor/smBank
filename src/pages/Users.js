@@ -1,13 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getRoles, getAllPermissions, getEffectivePermissions, hasPermission, getCurrentUser, PERMISSIONS } from '../state/ops';
+import { getRoles, getAllPermissions, getEffectivePermissions, getPermissionGroups, hasPermission, getCurrentUser, permissionLabel, PERMISSIONS } from '../state/ops';
 import { listUsers, upsertUser, removeUser, resetUserPassword, setUserEnabled } from '../api';
 import { showError, showSuccess, showWarning } from '../components/Toaster';
 import { confirm, prompt } from '../components/Confirm';
 import Pager from '../components/Pager';
-import { IconFilter, IconX, IconSave, IconEdit, IconTrash, IconCheck, IconDownload, IconFile, IconPlus } from '../components/Icons';
+import { IconFilter, IconX, IconSave, IconEdit, IconTrash, IconCheck, IconDownload, IconPlus } from '../components/Icons';
 import Modal from '../components/Modal';
+import ExportColumnsModal from '../components/ExportColumnsModal';
 import { downloadCsvFile } from '../utils/downloads';
 import { openBrandedPrintWindow } from '../utils/printLayouts';
+
+const USER_EXPORT_COLS = [
+  { key: 'username', label: 'Username' },
+  { key: 'fullName', label: 'Name' },
+  { key: 'email', label: 'Email' },
+  { key: 'phone', label: 'Phone' },
+  { key: 'department', label: 'Department' },
+  { key: 'role', label: 'Role' },
+  { key: 'enabled', label: 'Status' },
+];
 
 export default function Users() {
   const allowed = hasPermission(PERMISSIONS.USERS_MANAGE);
@@ -17,6 +28,8 @@ export default function Users() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [exportCols, setExportCols] = useState({ username: true, fullName: false, email: false, phone: false, department: false, role: true, enabled: false });
+  const [exportOpen, setExportOpen] = useState(false);
+  const [permTab, setPermTab] = useState('expenses');
   const blankForm = {
     fullName: '',
     username: '',
@@ -47,8 +60,19 @@ export default function Users() {
     if (viewer.role === 'Super Admin') return allPerms;
     return allPerms.filter(p => viewerPerms.has(p));
   }, [allPerms, viewer, viewerPerms]);
+  const manageableSet = useMemo(() => new Set(manageablePerms), [manageablePerms]);
+  const permGroups = useMemo(
+    () => getPermissionGroups()
+      .map((g) => ({ ...g, perms: g.perms.filter((p) => manageableSet.has(p)) }))
+      .filter((g) => g.perms.length),
+    [manageableSet],
+  );
   const baseSet = useMemo(() => getEffectivePermissions({ role: form.role, permsAdd: [], permsRemove: [] }), [form.role]);
   const effectiveSet = useMemo(() => getEffectivePermissions(form), [form]);
+  useEffect(() => {
+    if (!permGroups.length) return;
+    if (!permGroups.some((g) => g.id === permTab)) setPermTab(permGroups[0].id);
+  }, [permGroups, permTab]);
   const reload = useCallback(async (filters = null) => {
     try {
       const list = await listUsers(filters || {
@@ -262,21 +286,17 @@ export default function Users() {
         )}
         <button className="btn" onClick={() => reload()}><IconFilter /><span>Filter</span></button>
         <button className="btn" onClick={() => { setFilterDept(''); setFilterRole(''); setFilterEmp(''); reload({}); }}><IconX /><span>Clear</span></button>
+        <button className="btn" type="button" onClick={() => setExportOpen(true)}><IconDownload /><span>Export</span></button>
       </div>
-      <div className="card" style={{ padding: 12, marginTop: 8 }}>
-        <div className="row" style={{ gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div style={{ color: '#64748b' }}>Export columns</div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={exportCols.username} onChange={() => toggleExportCol('username')} /> Username</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={exportCols.fullName} onChange={() => toggleExportCol('fullName')} /> Name</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={exportCols.email} onChange={() => toggleExportCol('email')} /> Email</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={exportCols.phone} onChange={() => toggleExportCol('phone')} /> Phone</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={exportCols.department} onChange={() => toggleExportCol('department')} /> Dept</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={exportCols.role} onChange={() => toggleExportCol('role')} /> Role</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={exportCols.enabled} onChange={() => toggleExportCol('enabled')} /> Status</label>
-          <button className="btn" type="button" onClick={exportPdf}><IconFile /><span>Export PDF</span></button>
-          <button className="btn btn-primary" type="button" onClick={downloadCSV}><IconDownload /><span>Export CSV</span></button>
-        </div>
-      </div>
+      <ExportColumnsModal
+        open={exportOpen}
+        columns={USER_EXPORT_COLS}
+        selected={exportCols}
+        onToggle={toggleExportCol}
+        onClose={() => setExportOpen(false)}
+        onExportCsv={() => { downloadCSV(); setExportOpen(false); }}
+        onExportPdf={() => { exportPdf(); setExportOpen(false); }}
+      />
       <Modal
         open={modalOpen}
         title={users.find(u => u.username === form.username) ? 'Edit User' : 'New User'}
@@ -340,17 +360,31 @@ export default function Users() {
               <span>Account Enabled</span>
             </label>
           )}
-          {isAdminOrSuper && <div>
-            <div style={{ color: '#64748b', fontSize: 12, marginBottom: 6 }}>Permissions</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
-              {manageablePerms.map(p => (
-                <label key={p} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <input type="checkbox" checked={effectiveSet.has(p)} onChange={() => togglePerm(p)} />
-                  <span>{p}</span>
-                </label>
-              ))}
+          {isAdminOrSuper && (
+            <div>
+              <div style={{ color: '#64748b', fontSize: 12, marginBottom: 6 }}>Grades / Permissions</div>
+              <div className="row" style={{ gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                {permGroups.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className={`btn${permTab === g.id ? ' btn-primary' : ''}`}
+                    onClick={() => setPermTab(g.id)}
+                  >
+                    {g.label}
+                  </button>
+                ))}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 8 }}>
+                {(permGroups.find((g) => g.id === permTab)?.perms || []).map((p) => (
+                  <label key={p} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <input type="checkbox" checked={effectiveSet.has(p)} onChange={() => togglePerm(p)} />
+                    <span>{permissionLabel(p)}</span>
+                  </label>
+                ))}
+              </div>
             </div>
-          </div>}
+          )}
           {isAdminOrSuper && <button className="btn btn-primary" type="submit"><IconSave /><span>Save</span></button>}
           {form.username && isAdminOrSuper && (
             <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 12 }}>

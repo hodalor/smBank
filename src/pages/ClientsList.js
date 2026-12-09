@@ -6,9 +6,18 @@ import { deleteClient, listClients } from '../api';
 import Pager from '../components/Pager';
 import { prompt } from '../components/Confirm';
 import { showError, showSuccess } from '../components/Toaster';
-import { IconPlus, IconExternal, IconDownload, IconTrash, IconFile } from '../components/Icons';
+import { IconPlus, IconExternal, IconDownload, IconTrash } from '../components/Icons';
 import { downloadCsvFile } from '../utils/downloads';
 import { openBrandedPrintWindow } from '../utils/printLayouts';
+import ExportColumnsModal from '../components/ExportColumnsModal';
+
+const CLIENT_EXPORT_COLS = [
+  { key: 'accountNumber', label: 'Account' },
+  { key: 'phone', label: 'Phone' },
+  { key: 'name', label: 'Name' },
+  { key: 'nationalId', label: 'ID' },
+  { key: 'status', label: 'Status' },
+];
 
 export default function ClientsList() {
   const navigate = useNavigate();
@@ -17,6 +26,7 @@ export default function ClientsList() {
   const [query, setQuery] = useState({ type: 'account', value: '' });
   const [data, setData] = useState([]);
   const [exportCols, setExportCols] = useState({ accountNumber: true, phone: false, name: false, nationalId: false, status: false });
+  const [exportOpen, setExportOpen] = useState(false);
   useEffect(() => {
     if (!allowed) return;
     let mounted = true;
@@ -116,20 +126,22 @@ export default function ClientsList() {
         )}
       </div>
       <div className="card">
-        <SearchByAccount onSearch={onSearch} />
-      </div>
-      <div className="card">
-        <div className="row" style={{ alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <div style={{ color: '#64748b' }}>Export columns</div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={exportCols.accountNumber} onChange={() => toggleCol('accountNumber')} /> Account</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={exportCols.phone} onChange={() => toggleCol('phone')} /> Phone</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={exportCols.name} onChange={() => toggleCol('name')} /> Name</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={exportCols.nationalId} onChange={() => toggleCol('nationalId')} /> ID</label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={exportCols.status} onChange={() => toggleCol('status')} /> Status</label>
-          <button className="btn" type="button" onClick={exportPdf}><IconFile /><span>Export PDF</span></button>
-          <button className="btn btn-primary" type="button" onClick={downloadCSV}><IconDownload /><span>Export CSV</span></button>
+        <div className="filter-bar">
+          <div style={{ flex: '1 1 360px', minWidth: 0 }}>
+            <SearchByAccount onSearch={onSearch} />
+          </div>
+          <button className="btn btn-primary" type="button" onClick={() => setExportOpen(true)}><IconDownload /><span>Export</span></button>
         </div>
       </div>
+      <ExportColumnsModal
+        open={exportOpen}
+        columns={CLIENT_EXPORT_COLS}
+        selected={exportCols}
+        onToggle={toggleCol}
+        onClose={() => setExportOpen(false)}
+        onExportCsv={() => { downloadCSV(); setExportOpen(false); }}
+        onExportPdf={() => { exportPdf(); setExportOpen(false); }}
+      />
       <div className="card">
         <table className="table">
           <thead>

@@ -166,12 +166,12 @@ export default function LoanRepay() {
         </table>
         <Pager total={rows.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
       </div>
-      <Modal open={showForm} title="Repay Loan" subtitle="Repayments are submitted for approval" onClose={() => setShowForm(false)}>
+      <Modal open={showForm} title="Repay Loan" subtitle="Repayments are submitted for approval" onClose={() => setShowForm(false)} width="min(720px, 100%)">
       <form className="form" onSubmit={submit}>
         <div className="form-grid">
           <label>
             Account Number
-            <div className="row">
+            <div className="filter-inline">
               <input className="input" value={account} onChange={(e) => setAccount(e.target.value)} onBlur={lookup} placeholder="Account / Name / ID" required />
               <button className="btn" type="button" onClick={lookup}><IconSearch /><span>Lookup</span></button>
             </div>
@@ -196,25 +196,25 @@ export default function LoanRepay() {
             Amount Paid (To Date)
             <input className="input" value={loan ? gh(paidToDate) : '—'} readOnly />
           </label>
-        </div>
-        {client && (
-          <div className="row" style={{ gap: 24 }}>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>Name</div><div>{client.name}</div></div>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>National ID</div><div>{client.nationalId}</div></div>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>DOB</div><div>{client.dob}</div></div>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>Phone</div><div>{client.phone}</div></div>
-          </div>
-        )}
-        {mode !== 'full' && (
-          <label>
-            {mode === 'partial' ? 'Amount Paying' : 'Amount to Write Off'}
-            <input className="input" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          {mode !== 'full' && (
+            <label>
+              {mode === 'partial' ? 'Amount Paying' : 'Amount to Write Off'}
+              <input className="input" type="number" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+            </label>
+          )}
+          {client && (
+            <div className="form-span-2 row" style={{ gap: 24, flexWrap: 'wrap' }}>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>Name</div><div>{client.name}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>National ID</div><div>{client.nationalId}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>DOB</div><div>{client.dob}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>Phone</div><div>{client.phone}</div></div>
+            </div>
+          )}
+          <label className="form-span-2">
+            Notes
+            <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
           </label>
-        )}
-        <label>
-          Notes
-          <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional" />
-        </label>
+        </div>
         <div className="row">
           <button className="btn btn-primary" type="submit"><IconSend /><span>Submit for Approval</span></button>
         </div>

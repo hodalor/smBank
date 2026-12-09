@@ -218,7 +218,7 @@ export default function Assets() {
                 <td>{a.assignedTo || '—'}</td>
                 {canManage && (
                   <td>
-                    <InlineUpdate users={users} asset={a} onDone={async () => {
+                    <UpdateAssetButton users={users} asset={a} onDone={async () => {
                       try { const list = await listAssets(filters); setRows(Array.isArray(list) ? list : []); } catch {}
                     }} />
                   </td>
@@ -239,34 +239,68 @@ export default function Assets() {
   );
 }
 
-function InlineUpdate({ asset, users, onDone }) {
+function UpdateAssetButton({ asset, users, onDone }) {
+  const [open, setOpen] = useState(false);
   const [status, setStatus] = useState(asset.status || 'Available');
   const [assignedTo, setAssignedTo] = useState(asset.assignedTo || '');
   const [remarks, setRemarks] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const openModal = () => {
+    setStatus(asset.status || 'Available');
+    setAssignedTo(asset.assignedTo || '');
+    setRemarks('');
+    setOpen(true);
+  };
+
   return (
-    <div className="row" style={{ gap: 6 }}>
-      <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
-        {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-      </select>
-      <select className="input" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)}>
-        <option value="">— Unassigned —</option>
-        {users.map(u => <option key={u.username} value={u.username}>{u.username} {u.fullName ? `— ${u.fullName}` : ''}</option>)}
-      </select>
-      <input className="input" placeholder="Remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
-      <button className="btn" disabled={saving} onClick={async () => {
-        try {
-          if (!remarks.trim()) { showError('Enter remarks'); return; }
-          setSaving(true);
-          await updateAssetStatus(asset.id || asset.serialNumber, { status, assignedTo, remarks: remarks.trim() });
-          setSaving(false);
-          showSuccess('Updated');
-          if (typeof onDone === 'function') onDone();
-        } catch {
-          setSaving(false);
-          showError('Failed');
-        }
-      }}><IconSave /><span>Save</span></button>
-    </div>
+    <>
+      <button className="btn" type="button" onClick={openModal}>Update</button>
+      <Modal open={open} title={`Update Asset — ${asset.name || asset.serialNumber || ''}`} onClose={() => setOpen(false)} width="min(520px, 100%)">
+        <div className="form stack">
+          <label>
+            Status
+            <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
+              {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </label>
+          <label>
+            Assign To
+            <select className="input" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)}>
+              <option value="">— Unassigned —</option>
+              {users.map((u) => <option key={u.username} value={u.username}>{u.username} {u.fullName ? `— ${u.fullName}` : ''}</option>)}
+            </select>
+          </label>
+          <label>
+            Remarks
+            <input className="input" placeholder="Remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+          </label>
+          <div className="row" style={{ gap: 8 }}>
+            <button
+              className="btn btn-primary"
+              type="button"
+              disabled={saving}
+              onClick={async () => {
+                try {
+                  if (!remarks.trim()) { showError('Enter remarks'); return; }
+                  setSaving(true);
+                  await updateAssetStatus(asset.id || asset.serialNumber, { status, assignedTo, remarks: remarks.trim() });
+                  setSaving(false);
+                  setOpen(false);
+                  showSuccess('Updated');
+                  if (typeof onDone === 'function') onDone();
+                } catch {
+                  setSaving(false);
+                  showError('Failed');
+                }
+              }}
+            >
+              <IconSave /><span>Save</span>
+            </button>
+            <button className="btn" type="button" onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+        </div>
+      </Modal>
+    </>
   );
 }

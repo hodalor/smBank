@@ -46,33 +46,33 @@ export default function LoanRepayments() {
   return (
     <div className="stack">
       <h1>Loan Repayment Records</h1>
-      <div className="card" style={{ display: 'grid', gap: 12 }}>
-        <div className="form-grid">
-          <label>
+      <div className="card">
+        <div className="filter-bar">
+          <label style={{ flex: '1 1 240px' }}>
             Account
-            <div className="row">
-            <input className="input" placeholder="Account / Name / ID" value={account} onChange={(e) => setAccount(e.target.value)} />
+            <div className="filter-inline">
+              <input className="input" placeholder="Account / Name / ID" value={account} onChange={(e) => setAccount(e.target.value)} />
               <button className="btn" type="button" onClick={() => {
                 const q = account.trim();
                 if (!q) return;
-              if (/^\\d{10}$/.test(q)) return;
-              listClients({ q }).then(list => {
-                if (list && list.length) setAccount(list[0].accountNumber);
-                else showWarning('No matching client found');
-              }).catch(() => { showError('Lookup failed'); });
+                if (/^\d{10}$/.test(q)) return;
+                listClients({ q }).then(list => {
+                  if (list && list.length) setAccount(list[0].accountNumber);
+                  else showWarning('No matching client found');
+                }).catch(() => { showError('Lookup failed'); });
               }}>Find</button>
             </div>
           </label>
-          <label>
+          <label className="tight">
             Loan ID
             <input className="input" placeholder="e.g. L0000123" value={loanId} onChange={(e) => setLoanId(e.target.value)} />
           </label>
-          <label>
+          <label className="tight">
             Transaction ID
             <input className="input" placeholder="Repayment ID" value={txnId} onChange={(e) => setTxnId(e.target.value)} />
           </label>
         </div>
-        {/^\\d{10}$/.test(account) && (() => {
+        {/^\d{10}$/.test(account) && (() => {
           if (!client || client.accountNumber !== account) {
             directoryLookup(account).then(setClient).catch((e) => {
               setClient(null);
@@ -81,7 +81,7 @@ export default function LoanRepayments() {
             return null;
           }
           return (
-            <div className="row" style={{ gap: 24 }}>
+            <div className="row" style={{ gap: 24, marginTop: 12, flexWrap: 'wrap' }}>
               <div><div style={{ color: '#64748b', fontSize: 12 }}>Name</div><div>{client.name}</div></div>
               <div><div style={{ color: '#64748b', fontSize: 12 }}>National ID</div><div>{client.nationalId}</div></div>
               <div><div style={{ color: '#64748b', fontSize: 12 }}>DOB</div><div>{client.dob}</div></div>
@@ -90,7 +90,7 @@ export default function LoanRepayments() {
           );
         })()}
         {loanId && (
-          <div><strong>Total Paid on {loanId}:</strong> {gh(totalsByLoan.get(loanId) || 0)}</div>
+          <div style={{ marginTop: 12 }}><strong>Total Paid on {loanId}:</strong> {gh(totalsByLoan.get(loanId) || 0)}</div>
         )}
       </div>
       <div className="card">

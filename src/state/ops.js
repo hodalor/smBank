@@ -48,6 +48,10 @@ const PERMS = {
   EXPENSES_CREATE: 'expenses.create',
   EXPENSES_APPROVE: 'expenses.approve',
   EXPENSES_PAY: 'expenses.pay',
+  FIXED_DEPOSITS_VIEW: 'fixeddeposits.view',
+  FIXED_DEPOSITS_CREATE: 'fixeddeposits.create',
+  FIXED_DEPOSITS_APPROVE: 'fixeddeposits.approve',
+  COMPLIANCE_VIEW: 'compliance.view',
 };
 
 const ROLE_PERMISSIONS = {
@@ -64,6 +68,8 @@ const ROLE_PERMISSIONS = {
     PERMS.LOANS_REPAY_APPROVALS_VIEW,
     PERMS.REPORTS_VIEW,
     PERMS.SUMMARY_VIEW,
+    PERMS.COMPLIANCE_VIEW,
+    PERMS.FIXED_DEPOSITS_VIEW,
   ],
   [ROLES.LOAN_OFFICER]: [
     PERMS.DASHBOARD_VIEW,
@@ -72,6 +78,7 @@ const ROLE_PERMISSIONS = {
     PERMS.LOANS_RECORDS_VIEW,
     PERMS.LOANS_REPAYMENTS_VIEW,
     PERMS.LOANS_REPAY_CREATE,
+    PERMS.FIXED_DEPOSITS_VIEW,
   ],
   [ROLES.ACCOUNT_MANAGER]: [
     PERMS.DASHBOARD_VIEW,
@@ -89,6 +96,10 @@ const ROLE_PERMISSIONS = {
     PERMS.EXPENSES_VIEW,
     PERMS.EXPENSES_CREATE,
     PERMS.EXPENSES_PAY,
+    PERMS.FIXED_DEPOSITS_VIEW,
+    PERMS.FIXED_DEPOSITS_CREATE,
+    PERMS.FIXED_DEPOSITS_APPROVE,
+    PERMS.COMPLIANCE_VIEW,
   ],
   [ROLES.TELLER]: [
     PERMS.CLIENTS_VIEW,
@@ -97,11 +108,14 @@ const ROLE_PERMISSIONS = {
     PERMS.TXN_RECORDS_VIEW,
     PERMS.ASSETS_VIEW,
     PERMS.EXPENSES_VIEW,
+    PERMS.FIXED_DEPOSITS_VIEW,
+    PERMS.FIXED_DEPOSITS_CREATE,
   ],
   [ROLES.CUSTOMER_SERVICE]: [
     PERMS.CLIENTS_VIEW,
     PERMS.STATEMENTS_VIEW,
     PERMS.ASSETS_VIEW,
+    PERMS.FIXED_DEPOSITS_VIEW,
   ],
 };
 
@@ -110,6 +124,116 @@ export function getRoles() {
 }
 export function getAllPermissions() {
   return Object.values(PERMS);
+}
+
+const PERM_LABELS = {
+  [PERMS.DASHBOARD_VIEW]: 'Dashboard — View',
+  [PERMS.CLIENTS_VIEW]: 'Clients — View',
+  [PERMS.CLIENTS_CREATE]: 'Clients — Create',
+  [PERMS.CLIENTS_DELETE]: 'Clients — Delete',
+  [PERMS.CLIENT_MANAGER_MANAGE]: 'Clients — Manage managers',
+  [PERMS.LOANS_VIEW]: 'Loans — View',
+  [PERMS.LOANS_CREATE]: 'Loans — Create',
+  [PERMS.LOANS_APPROVALS_VIEW]: 'Loans — Approvals',
+  [PERMS.LOANS_RECORDS_VIEW]: 'Loans — Records',
+  [PERMS.LOANS_REPAYMENTS_VIEW]: 'Loans — Repayments view',
+  [PERMS.LOANS_REPAY_CREATE]: 'Loans — Create repayment',
+  [PERMS.LOANS_REPAY_APPROVALS_VIEW]: 'Loans — Repayment approvals',
+  [PERMS.DEPOSIT_CREATE]: 'Transactions — Deposit',
+  [PERMS.WITHDRAW_CREATE]: 'Transactions — Withdraw',
+  [PERMS.TXN_APPROVALS_VIEW]: 'Transactions — Approvals',
+  [PERMS.TXN_RECORDS_VIEW]: 'Transactions — Records',
+  [PERMS.STATEMENTS_VIEW]: 'Statements — View',
+  [PERMS.REPORTS_VIEW]: 'Reports — View',
+  [PERMS.SUMMARY_VIEW]: 'Summary sheet — View',
+  [PERMS.EXPENSES_VIEW]: 'Expenses — View',
+  [PERMS.EXPENSES_CREATE]: 'Expenses — Create',
+  [PERMS.EXPENSES_APPROVE]: 'Expenses — Approve',
+  [PERMS.EXPENSES_PAY]: 'Expenses — Pay',
+  [PERMS.FIXED_DEPOSITS_VIEW]: 'Fixed Deposits — View',
+  [PERMS.FIXED_DEPOSITS_CREATE]: 'Fixed Deposits — Open / Payout',
+  [PERMS.FIXED_DEPOSITS_APPROVE]: 'Fixed Deposits — Approve',
+  [PERMS.COMPLIANCE_VIEW]: 'Compliance — View (PAR / Liquidity)',
+  [PERMS.ASSETS_VIEW]: 'Assets — View',
+  [PERMS.ASSETS_MANAGE]: 'Assets — Manage',
+  [PERMS.USERS_MANAGE]: 'Users — Manage',
+  [PERMS.CONFIG_MANAGE]: 'Config — Manage',
+  [PERMS.ACTIVITY_VIEW]: 'Activity logs — View',
+  [PERMS.SERVERLOGS_VIEW]: 'Server logs — View',
+  [PERMS.SUPERBIN_VIEW]: 'Super Bin — View',
+  [PERMS.MEDIA_UPLOAD]: 'Media — Upload',
+  [PERMS.NOTIFY_SEND]: 'Notifications — Send',
+};
+
+export function permissionLabel(perm) {
+  return PERM_LABELS[perm] || String(perm || '');
+}
+
+export function getPermissionGroups() {
+  return [
+    {
+      id: 'clients',
+      label: 'Clients',
+      perms: [PERMS.CLIENTS_VIEW, PERMS.CLIENTS_CREATE, PERMS.CLIENTS_DELETE, PERMS.CLIENT_MANAGER_MANAGE],
+    },
+    {
+      id: 'loans',
+      label: 'Loans',
+      perms: [
+        PERMS.LOANS_VIEW,
+        PERMS.LOANS_CREATE,
+        PERMS.LOANS_APPROVALS_VIEW,
+        PERMS.LOANS_RECORDS_VIEW,
+        PERMS.LOANS_REPAYMENTS_VIEW,
+        PERMS.LOANS_REPAY_CREATE,
+        PERMS.LOANS_REPAY_APPROVALS_VIEW,
+      ],
+    },
+    {
+      id: 'transactions',
+      label: 'Transactions',
+      perms: [
+        PERMS.DEPOSIT_CREATE,
+        PERMS.WITHDRAW_CREATE,
+        PERMS.TXN_APPROVALS_VIEW,
+        PERMS.TXN_RECORDS_VIEW,
+        PERMS.STATEMENTS_VIEW,
+      ],
+    },
+    {
+      id: 'expenses',
+      label: 'Expenses',
+      perms: [PERMS.EXPENSES_VIEW, PERMS.EXPENSES_CREATE, PERMS.EXPENSES_APPROVE, PERMS.EXPENSES_PAY],
+    },
+    {
+      id: 'fixeddeposits',
+      label: 'Fixed Deposits',
+      perms: [PERMS.FIXED_DEPOSITS_VIEW, PERMS.FIXED_DEPOSITS_CREATE, PERMS.FIXED_DEPOSITS_APPROVE],
+    },
+    {
+      id: 'compliance',
+      label: 'Compliance',
+      perms: [PERMS.COMPLIANCE_VIEW, PERMS.REPORTS_VIEW, PERMS.SUMMARY_VIEW, PERMS.DASHBOARD_VIEW],
+    },
+    {
+      id: 'assets',
+      label: 'Assets',
+      perms: [PERMS.ASSETS_VIEW, PERMS.ASSETS_MANAGE],
+    },
+    {
+      id: 'admin',
+      label: 'Admin',
+      perms: [
+        PERMS.USERS_MANAGE,
+        PERMS.CONFIG_MANAGE,
+        PERMS.ACTIVITY_VIEW,
+        PERMS.SERVERLOGS_VIEW,
+        PERMS.SUPERBIN_VIEW,
+        PERMS.MEDIA_UPLOAD,
+        PERMS.NOTIFY_SEND,
+      ],
+    },
+  ];
 }
 
 function seedUsersIfEmpty() {

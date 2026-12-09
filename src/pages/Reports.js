@@ -157,7 +157,6 @@ export default function Reports() {
       <div className="dashboard-header">
         <div>
           <h1>Reports</h1>
-          <div className="dashboard-subtitle">Prepare client and loan reports, then export them with the company letterhead.</div>
         </div>
       </div>
       <div className="card">
@@ -190,12 +189,10 @@ export default function Reports() {
         <div className="card dashboard-kpi-card" style={{ '--accent': '#dbeafe' }}>
           <div className="dashboard-kpi-label">Report Type</div>
           <KpiValue>{reportType}</KpiValue>
-          <div className="dashboard-kpi-hint">Current report selection</div>
         </div>
         <div className="card dashboard-kpi-card" style={{ '--accent': '#dcfce7' }}>
           <div className="dashboard-kpi-label">Rows</div>
           <KpiValue>{rows.length}</KpiValue>
-          <div className="dashboard-kpi-hint">Records ready to export</div>
         </div>
       </div>
       <div className="card">

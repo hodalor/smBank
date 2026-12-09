@@ -166,91 +166,97 @@ export default function Loans() {
       {canCreate && (
       <Modal open={showForm} title="New Loan" subtitle="Loan applications are submitted for approval" onClose={() => setShowForm(false)} width="min(760px, 100%)">
         <form onSubmit={submit} className="form">
-          <label>
-            Client Account Number
-            <div className="row">
-              <input className="input" name="accountNumber" value={form.accountNumber} onChange={change} placeholder="Account / Name / ID" required />
-              <button className="btn" type="button" onClick={lookup}><IconSearch /><span>Lookup</span></button>
+          <div className="form-grid">
+            <label className="form-span-2">
+              Client Account Number
+              <div className="filter-inline">
+                <input className="input" name="accountNumber" value={form.accountNumber} onChange={change} placeholder="Account / Name / ID" required />
+                <button className="btn" type="button" onClick={lookup}><IconSearch /><span>Lookup</span></button>
+              </div>
+            </label>
+            {client && (
+              <div className="form-span-2 row" style={{ gap: 24, flexWrap: 'wrap' }}>
+                <div><div style={{ color: '#64748b', fontSize: 12 }}>Name</div><div>{client.name}</div></div>
+                <div><div style={{ color: '#64748b', fontSize: 12 }}>National ID</div><div>{client.nationalId}</div></div>
+                <div><div style={{ color: '#64748b', fontSize: 12 }}>DOB</div><div>{client.dob}</div></div>
+                <div><div style={{ color: '#64748b', fontSize: 12 }}>Phone</div><div>{client.phone}</div></div>
+              </div>
+            )}
+            <label>
+              Principal Amount
+              <input className="input" type="number" name="principal" value={form.principal} onChange={change} required />
+            </label>
+            <label>
+              Interest Rate (%)
+              <input className="input" type="number" name="interestRate" value={form.interestRate} onChange={change} required />
+            </label>
+            <label>
+              Duration (months)
+              <input className="input" type="number" name="durationMonths" value={form.durationMonths} onChange={change} required />
+            </label>
+            <label>
+              Start Date
+              <input className="input" type="date" name="startDate" value={form.startDate} onChange={change} required />
+            </label>
+            <div className="form-span-2 row" style={{ gap: 24, flexWrap: 'wrap' }}>
+              <div><div style={{ fontSize: 12, color: '#64748b' }}>Total Interest</div><div style={{ fontWeight: 600 }}>{interestCalc.totalInterest.toLocaleString('en-GH', { style: 'currency', currency: 'GHS' })}</div></div>
+              <div><div style={{ fontSize: 12, color: '#64748b' }}>Fees</div><div style={{ fontWeight: 600 }}>{interestCalc.feesTotal.toLocaleString('en-GH', { style: 'currency', currency: 'GHS' })}</div></div>
+              <div><div style={{ fontSize: 12, color: '#64748b' }}>Total Payable</div><div style={{ fontWeight: 600 }}>{interestCalc.totalDue.toLocaleString('en-GH', { style: 'currency', currency: 'GHS' })}</div></div>
+              <div><div style={{ fontSize: 12, color: '#64748b' }}>Service Fee</div><div>{(interestCalc.serviceFee).toLocaleString('en-GH', { style: 'currency', currency: 'GHS' })}</div></div>
+              <div><div style={{ fontSize: 12, color: '#64748b' }}>Administration Fee</div><div>{(interestCalc.adminFee).toLocaleString('en-GH', { style: 'currency', currency: 'GHS' })}</div></div>
+              <div><div style={{ fontSize: 12, color: '#64748b' }}>Commitment Fee</div><div>{(interestCalc.commitmentFee).toLocaleString('en-GH', { style: 'currency', currency: 'GHS' })}</div></div>
             </div>
-          </label>
-          {client && (
-            <div className="row" style={{ gap: 24 }}>
-              <div><div style={{ color: '#64748b', fontSize: 12 }}>Name</div><div>{client.name}</div></div>
-              <div><div style={{ color: '#64748b', fontSize: 12 }}>National ID</div><div>{client.nationalId}</div></div>
-              <div><div style={{ color: '#64748b', fontSize: 12 }}>DOB</div><div>{client.dob}</div></div>
-              <div><div style={{ color: '#64748b', fontSize: 12 }}>Phone</div><div>{client.phone}</div></div>
-            </div>
-          )}
-          <label>
-            Principal Amount
-            <input className="input" type="number" name="principal" value={form.principal} onChange={change} required />
-          </label>
-          <label>
-            Interest Rate (%)
-            <input className="input" type="number" name="interestRate" value={form.interestRate} onChange={change} required />
-          </label>
-          <label>
-            Duration (months)
-            <input className="input" type="number" name="durationMonths" value={form.durationMonths} onChange={change} required />
-          </label>
-          <div className="row" style={{ gap: 24 }}>
-            <div><div style={{ fontSize: 12, color: '#64748b' }}>Total Interest</div><div style={{ fontWeight: 600 }}>{interestCalc.totalInterest.toLocaleString('en-GH', { style: 'currency', currency: 'GHS' })}</div></div>
-            <div><div style={{ fontSize: 12, color: '#64748b' }}>Fees</div><div style={{ fontWeight: 600 }}>{interestCalc.feesTotal.toLocaleString('en-GH', { style: 'currency', currency: 'GHS' })}</div></div>
-            <div><div style={{ fontSize: 12, color: '#64748b' }}>Total Payable</div><div style={{ fontWeight: 600 }}>{interestCalc.totalDue.toLocaleString('en-GH', { style: 'currency', currency: 'GHS' })}</div></div>
           </div>
-          <div className="row" style={{ gap: 24 }}>
-            <div><div style={{ fontSize: 12, color: '#64748b' }}>Service Fee</div><div>{(interestCalc.serviceFee).toLocaleString('en-GH', { style: 'currency', currency: 'GHS' })}</div></div>
-            <div><div style={{ fontSize: 12, color: '#64748b' }}>Administration Fee</div><div>{(interestCalc.adminFee).toLocaleString('en-GH', { style: 'currency', currency: 'GHS' })}</div></div>
-            <div><div style={{ fontSize: 12, color: '#64748b' }}>Commitment Fee</div><div>{(interestCalc.commitmentFee).toLocaleString('en-GH', { style: 'currency', currency: 'GHS' })}</div></div>
-          </div>
-          <label>
-            Start Date
-            <input className="input" type="date" name="startDate" value={form.startDate} onChange={change} required />
-          </label>
           <div className="stack">
             <h3>Guarantor 1</h3>
-            <label>
-              Name
-              <input className="input" name="g1Name" value={form.g1Name} onChange={change} required />
-            </label>
-            <label>
-              Phone
-              <input className="input" name="g1Phone" value={form.g1Phone} onChange={change} required />
-            </label>
-            <label>
-              National ID / Passport
-              <input className="input" name="g1Id" value={form.g1Id} onChange={change} required />
-            </label>
+            <div className="form-grid">
+              <label>
+                Name
+                <input className="input" name="g1Name" value={form.g1Name} onChange={change} required />
+              </label>
+              <label>
+                Phone
+                <input className="input" name="g1Phone" value={form.g1Phone} onChange={change} required />
+              </label>
+              <label className="form-span-2">
+                National ID / Passport
+                <input className="input" name="g1Id" value={form.g1Id} onChange={change} required />
+              </label>
+            </div>
           </div>
           <div className="stack">
             <h3>Guarantor 2</h3>
-            <label>
-              Name
-              <input className="input" name="g2Name" value={form.g2Name} onChange={change} required />
-            </label>
-            <label>
-              Phone
-              <input className="input" name="g2Phone" value={form.g2Phone} onChange={change} required />
-            </label>
-            <label>
-              National ID / Passport
-              <input className="input" name="g2Id" value={form.g2Id} onChange={change} required />
-            </label>
+            <div className="form-grid">
+              <label>
+                Name
+                <input className="input" name="g2Name" value={form.g2Name} onChange={change} required />
+              </label>
+              <label>
+                Phone
+                <input className="input" name="g2Phone" value={form.g2Phone} onChange={change} required />
+              </label>
+              <label className="form-span-2">
+                National ID / Passport
+                <input className="input" name="g2Id" value={form.g2Id} onChange={change} required />
+              </label>
+            </div>
           </div>
           <div className="stack">
             <h3>Collateral</h3>
-            <label>
-              Description
-              <input className="input" name="collateralDesc" value={form.collateralDesc} onChange={change} />
-            </label>
-            <label>
-              Estimated Value
-              <input className="input" type="number" name="collateralValue" value={form.collateralValue} onChange={change} />
-            </label>
-            <label>
-              Supporting Document (photo or PDF)
-              <input className="input" type="file" accept="image/*,application/pdf" onChange={changeFile} />
-            </label>
+            <div className="form-grid">
+              <label>
+                Description
+                <input className="input" name="collateralDesc" value={form.collateralDesc} onChange={change} />
+              </label>
+              <label>
+                Estimated Value
+                <input className="input" type="number" name="collateralValue" value={form.collateralValue} onChange={change} />
+              </label>
+              <label className="form-span-2">
+                Supporting Document (photo or PDF)
+                <input className="input" type="file" accept="image/*,application/pdf" onChange={changeFile} />
+              </label>
+            </div>
           </div>
           <button className="btn btn-primary" type="submit"><IconPlus /><span>Create Loan</span></button>
         </form>

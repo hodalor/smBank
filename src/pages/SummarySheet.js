@@ -3,10 +3,11 @@ import { hasPermission, PERMISSIONS } from '../state/ops';
 import { listClients, listLoans, listLoanRepayPosted, listPostedTransactions } from '../api';
 import Pager from '../components/Pager';
 import KpiValue from '../components/KpiValue';
-import { IconDownload, IconFile } from '../components/Icons';
+import { IconDownload } from '../components/Icons';
 import { downloadCsvFile } from '../utils/downloads';
 import { openBrandedPrintWindow } from '../utils/printLayouts';
 import { showWarning } from '../components/Toaster';
+import ExportColumnsModal from '../components/ExportColumnsModal';
 
 const ALL_EXPORT_COLS = [
   { key: 'name', label: 'Customer Name' },
@@ -65,6 +66,7 @@ export default function SummarySheet() {
   const [loanFilter, setLoanFilter] = useState('');
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [exportCols, setExportCols] = useState(defaultExportCols);
+  const [exportOpen, setExportOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -287,19 +289,25 @@ export default function SummarySheet() {
       <div className="page-head">
         <div>
           <h1>Bank & Loan Summary Sheet</h1>
-          <div className="dashboard-subtitle">Customer/account details with calculated loan and savings totals.</div>
         </div>
         <div className="row">
-          <button className="btn" type="button" onClick={exportPdf}><IconFile /><span>Export PDF</span></button>
-          <button className="btn btn-primary" type="button" onClick={downloadCSV}><IconDownload /><span>Export CSV</span></button>
+          <button className="btn btn-primary" type="button" onClick={() => setExportOpen(true)}><IconDownload /><span>Export</span></button>
         </div>
       </div>
+      <ExportColumnsModal
+        open={exportOpen}
+        columns={ALL_EXPORT_COLS}
+        selected={exportCols}
+        onToggle={toggleExportCol}
+        onClose={() => setExportOpen(false)}
+        onExportCsv={() => { downloadCSV(); setExportOpen(false); }}
+        onExportPdf={() => { exportPdf(); setExportOpen(false); }}
+      />
       <div className="dashboard-kpi-grid">
         {cards.map((item) => (
           <div key={item.label} className="card dashboard-kpi-card" style={{ '--accent': item.accent }}>
             <div className="dashboard-kpi-label">{item.label}</div>
             <KpiValue>{item.value}</KpiValue>
-            <div className="dashboard-kpi-hint">{item.hint}</div>
           </div>
         ))}
       </div>
@@ -330,20 +338,10 @@ export default function SummarySheet() {
           </label>
           <button className="btn" type="button" onClick={resetFilters}>Clear filters</button>
         </div>
-        <div className="row" style={{ alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
-          <div style={{ color: '#64748b' }}>Export columns</div>
-          {ALL_EXPORT_COLS.map((c) => (
-            <label key={c.key} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <input type="checkbox" checked={!!exportCols[c.key]} onChange={() => toggleExportCol(c.key)} />
-              {c.label}
-            </label>
-          ))}
-        </div>
       </div>
       <div className="card">
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h3>Accounts</h3>
-          <div className="dashboard-subtitle">{filtered.length} records</div>
         </div>
         <div className="table-scroll">
           <table className="table">

@@ -96,6 +96,52 @@ h1, h2, h3 {
   align-items: center;
   flex-wrap: wrap;
 }
+.filter-bar {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.filter-bar > label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 0;
+  flex: 1 1 140px;
+}
+.filter-bar > label.tight {
+  flex: 0 1 150px;
+}
+.filter-bar > .btn,
+.filter-bar > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.filter-bar .input,
+.filter-bar select {
+  min-width: 120px;
+}
+.filter-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  width: 100%;
+}
+.filter-inline > .input,
+.filter-inline > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.filter-inline > .btn,
+.filter-inline > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 .form {
   display: grid;
   gap: 12px;
@@ -104,6 +150,18 @@ h1, h2, h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+  align-items: start;
+}
+.form-grid > label,
+.form-grid > .form-field {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--muted);
+  min-width: 0;
+}
+.form-span-2 {
+  grid-column: 1 / -1;
 }
 .form label {
   display: grid;
@@ -417,7 +475,7 @@ img, svg, canvas {
   align-items: center;
   gap: 12px;
   padding: 18px 20px;
-  background: linear-gradient(135deg, var(--primary), #1d4ed8);
+  background: linear-gradient(135deg, #1a3771, #234a94);
   color: var(--primary-contrast);
 }
 .client-sheet-branding {
@@ -649,6 +707,17 @@ img, svg, canvas {
   .row > .btn,
   .row > a.btn {
     flex: 1 1 100%;
+  }
+  .filter-bar,
+  .filter-inline {
+    flex-wrap: nowrap;
+  }
+  .filter-bar > .btn,
+  .filter-bar > button,
+  .filter-inline > .btn,
+  .filter-inline > button {
+    width: auto;
+    flex: 0 0 auto;
   }
   .dashboard-kpi-hint {
     max-width: 100%;

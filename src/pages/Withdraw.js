@@ -205,81 +205,64 @@ export default function Withdraw() {
         </table>
         <Pager total={rows.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(n) => { setPageSize(n); setPage(1); }} />
       </div>
-      <Modal open={showForm} title="New Withdrawal" subtitle="Withdrawals are submitted for approval" onClose={() => setShowForm(false)}>
+      <Modal open={showForm} title="New Withdrawal" subtitle="Withdrawals are submitted for approval" onClose={() => setShowForm(false)} width="min(720px, 100%)">
       <form onSubmit={submit} className="form">
-        <label>
-          Account Number
-          <div className="row">
-            <input className="input" name="accountNumber" value={form.accountNumber} onChange={change} onBlur={lookup} placeholder="Account / Name / ID" required />
-            <button className="btn" type="button" onClick={lookup}><IconSearch /><span>Lookup</span></button>
-          </div>
-        </label>
-        {client && (
-          <div className="row" style={{ gap: 24 }}>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>Name</div><div>{client.name}</div></div>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>National ID</div><div>{client.nationalId}</div></div>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>DOB</div><div>{client.dob}</div></div>
-            <div><div style={{ color: '#64748b', fontSize: 12 }}>Phone</div><div>{client.phone}</div></div>
-          </div>
-        )}
-        {client && (
-          <div className="row" style={{ gap: 24 }}>
-            <div>
-              <div style={{ color: '#64748b', fontSize: 12 }}>Account Status</div>
-              <div style={{ fontWeight: 600 }}>{accountStatus}</div>
+        <div className="form-grid">
+          <label className="form-span-2">
+            Account Number
+            <div className="filter-inline">
+              <input className="input" name="accountNumber" value={form.accountNumber} onChange={change} onBlur={lookup} placeholder="Account / Name / ID" required />
+              <button className="btn" type="button" onClick={lookup}><IconSearch /><span>Lookup</span></button>
             </div>
-          </div>
-        )}
-        {client && (
-          <div className="row" style={{ gap: 24 }}>
-            <div>
-              <div style={{ color: '#64748b', fontSize: 12 }}>Account Balance</div>
-              <div>{loadingBal ? 'Loading…' : toCurrency(accountBal)}</div>
+          </label>
+          {client && (
+            <div className="form-span-2 row" style={{ gap: 24, flexWrap: 'wrap' }}>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>Name</div><div>{client.name}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>National ID</div><div>{client.nationalId}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>DOB</div><div>{client.dob}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>Phone</div><div>{client.phone}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>Status</div><div style={{ fontWeight: 600 }}>{accountStatus}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>Account Balance</div><div>{loadingBal ? 'Loading…' : toCurrency(accountBal)}</div></div>
+              <div><div style={{ color: '#64748b', fontSize: 12 }}>Loan Balance</div><div>{loadingBal ? 'Loading…' : toCurrency(loanBal)}</div></div>
             </div>
-            <div>
-              <div style={{ color: '#64748b', fontSize: 12 }}>Loan Balance</div>
-              <div>{loadingBal ? 'Loading…' : toCurrency(loanBal)}</div>
-            </div>
+          )}
+          <label>
+            Amount
+            <input className="input" type="number" name="amount" value={form.amount} onChange={(e) => {
+              const v = e.target.value;
+              setForm({ ...form, amount: v });
+              const num = Number(v);
+              const total = Math.round((num + Math.round((num * (Number(cfg.withdrawalFeeRate || 0) / 100)) * 100) / 100) * 100) / 100;
+              if (!Number.isNaN(num) && total > Number(accountBal || 0)) {
+                showWarning(`Amount + fee exceeds available balance of ${toCurrency(accountBal)}.`);
+              }
+            }} placeholder="Amount" required max={Math.max(0, Number(accountBal || 0))} />
+          </label>
+          <div className="row" style={{ gap: 24, alignSelf: 'end', paddingBottom: 10 }}>
+            <div><div style={{ color: '#64748b', fontSize: 12 }}>Withdrawal Fee</div><div>{toCurrency(feeCalc.fee)}</div></div>
+            <div><div style={{ color: '#64748b', fontSize: 12 }}>Total Deduct</div><div>{toCurrency(feeCalc.total)}</div></div>
           </div>
-        )}
-        <label>
-          Amount
-          <input className="input" type="number" name="amount" value={form.amount} onChange={(e) => {
-            const v = e.target.value;
-            setForm({ ...form, amount: v });
-            const num = Number(v);
-            const total = Math.round((num + Math.round((num * (Number(cfg.withdrawalFeeRate || 0) / 100)) * 100) / 100) * 100) / 100;
-            if (!Number.isNaN(num) && total > Number(accountBal || 0)) {
-              showWarning(`Amount + fee exceeds available balance of ${toCurrency(accountBal)}.`);
-            }
-          }} placeholder="Amount" required max={Math.max(0, Number(accountBal || 0))} />
-        </label>
-        <div className="row" style={{ gap: 24 }}>
-          <div><div style={{ color: '#64748b', fontSize: 12 }}>Withdrawal Fee</div><div>{toCurrency(feeCalc.fee)}</div></div>
-          <div><div style={{ color: '#64748b', fontSize: 12 }}>Total Deduct</div><div>{toCurrency(feeCalc.total)}</div></div>
-        </div>
-        <div className="row" style={{ gap: 12 }}>
-          <label style={{ flex: 1 }}>
+          <label>
             Withdrawer ID Number
             <input className="input" value={withdrawer.idNumber} onChange={e => setWithdrawer({ ...withdrawer, idNumber: e.target.value })} placeholder="e.g. National ID" required />
           </label>
-          <label style={{ flex: 1 }}>
+          <label>
             Withdrawer Phone
             <input className="input" type="tel" value={withdrawer.phone} onChange={e => setWithdrawer({ ...withdrawer, phone: e.target.value })} placeholder="e.g. 055..." required />
           </label>
+          <label>
+            Withdrawer Address
+            <input className="input" value={withdrawer.address} onChange={e => setWithdrawer({ ...withdrawer, address: e.target.value })} placeholder="Residential/Business address" required />
+          </label>
+          <label>
+            Initiation Time
+            <input className="input" value={initiatedAt} readOnly />
+          </label>
+          <label className="form-span-2">
+            Notes
+            <input className="input" name="notes" value={form.notes} onChange={change} placeholder="Notes (optional)" />
+          </label>
         </div>
-        <label>
-          Withdrawer Address
-          <input className="input" value={withdrawer.address} onChange={e => setWithdrawer({ ...withdrawer, address: e.target.value })} placeholder="Residential/Business address" required />
-        </label>
-        <label>
-          Initiation Time
-          <input className="input" value={initiatedAt} readOnly />
-        </label>
-        <label>
-          Notes
-          <input className="input" name="notes" value={form.notes} onChange={change} placeholder="Notes (optional)" />
-        </label>
         <button className="btn btn-primary" type="submit"><IconSend /><span>Submit for Approval</span></button>
       </form>
       </Modal>
