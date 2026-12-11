@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { hasPermission, PERMISSIONS } from '../state/ops';
-import { approveLoanRepayPending, listLoanRepayPending, rejectLoanRepayPending, getMe } from '../api';
+import { approveLoanRepayPending, listLoanRepayPending, rejectLoanRepayPending } from '../api';
 import { printTxnReceipt } from '../state/ops';
 import { showError, showSuccess } from '../components/Toaster';
 import Pager from '../components/Pager';
@@ -14,7 +14,7 @@ export default function LoanRepayApprovals() {
   const [askCodeFor, setAskCodeFor] = useState(null);
   const [code, setCode] = useState('');
   const [show, setShow] = useState(false);
-  const [my, setMy] = useState(null);
+  
   const load = async () => {
     try {
       const res = await listLoanRepayPending();
@@ -24,7 +24,7 @@ export default function LoanRepayApprovals() {
     }
   };
   useEffect(() => { if (!allowed) return; load(); }, [allowed]);
-  useEffect(() => { if (!allowed) return; (async () => { try { setMy(await getMe()); } catch {} })(); }, [allowed]);
+  
   const repayRows = useMemo(() => rows, [rows]);
   const approve = async (id) => { setAskCodeFor(id); setCode(''); setShow(false); };
   const reject = async (id) => {
